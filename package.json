@@ -1,0 +1,33 @@
+{
+  "name": "paperfig-studio",
+  "version": "0.2.0",
+  "description": "Paper-figure studio: retrieve top-conference Figure 1 references (Top-Conf Figure Gallery / FigureForge retrieval), hand off a ready prompt for Flow or ChatGPT, and rebuild the result as an editable PPTX with paper-matching formulas. MCP server + CLI + Claude skill.",
+  "type": "module",
+  "bin": {
+    "topconf-figure": "src/cli.mjs",
+    "topconf-figure-mcp": "src/server.mjs"
+  },
+  "scripts": {
+    "setup": "node src/cli.mjs setup",
+    "start": "node src/server.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.7.0",
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "zod": "^3.25.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0sunsongyang0/paperfig-studio.git"
+  },
+  "keywords": [
+    "mcp",
+    "claude-skill",
+    "paper-figure",
+    "figure1",
+    "pptx",
+    "latex",
+    "figureforge"
+  ]
+}

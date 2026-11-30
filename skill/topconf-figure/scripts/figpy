@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 0sunsongyang0 and paperfig-studio contributors
+# Run Python for the topconf-figure PPT tools: the venv made by install.sh if present, else python3.
+V="${TOPCONF_FIGURE_HOME:-$HOME/.local/share/topconf-figure}/venv/bin/python"
+if [ -x "$V" ]; then exec "$V" "$@"; else exec python3 "$@"; fi

@@ -1,0 +1,11 @@
+node_modules/
+backup/
+.claude/
+.flow2api_dir
+**/out/
+__pycache__/
+*.pyc
+.DS_Store
+# local examples built from real (unpublished) papers — keep out of the public repo
+examples/clavis-fig1/
+skill/topconf-figure/examples/penguin-fig1/
