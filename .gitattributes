@@ -1,0 +1,7 @@
+# line endings: Windows scripts CRLF, shell scripts LF; fonts and images are binary
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+skill/topconf-figure/scripts/figpy text eol=lf
+*.ttf binary
+*.png binary

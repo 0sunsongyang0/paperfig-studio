@@ -50,7 +50,7 @@ __all__ = [
     "new_slide", "save", "render", "compare", "R", "TeX", "E", "rgb", "fit_size", "text", "box",
     "top_round", "bottom_round", "block_arrow", "poly", "elbow", "curve", "fat_arrow", "dot",
     "picture", "crop", "crop_keyed", "crop_icon", "math_pic", "render_tex", "set_math_preamble",
-    "set_font", "ink_lines", "trace_text", "trace_math", "shape_path", "doc_card",
+    "set_font", "ink_lines", "trace_text", "trace_math", "shape_path", "doc_card", "embed_fonts", "find_font",
     "MSO_SHAPE", "np",
 ]
 
@@ -96,23 +96,77 @@ def set_font(family):
     FONT = family
 
 
+BUNDLED_FONTS = Path(__file__).resolve().parents[3] / "fonts"      # <repo>/fonts (shipped with the project)
+_STYLE_NAMES = {(False, False): ("regular", "book", "roman", "normal", "medium"), (True, False): ("bold",),
+                (False, True): ("italic", "oblique"), (True, True): ("bold italic", "bolditalic", "bold oblique")}
+_FONT_INDEX: dict = {}
+
+
+def _font_dirs():
+    home = Path.home()
+    if sys.platform.startswith("win"):
+        dirs = [Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
+                Path(os.environ.get("LOCALAPPDATA", home / "AppData/Local")) / "Microsoft/Windows/Fonts"]
+    elif sys.platform == "darwin":
+        dirs = [Path("/System/Library/Fonts"), Path("/System/Library/Fonts/Supplemental"), Path("/Library/Fonts"),
+                home / "Library/Fonts"]
+    else:
+        dirs = [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), home / ".local/share/fonts", home / ".fonts"]
+    extra = [Path(d) for d in os.environ.get("FIGKIT_FONT_DIRS", "").split(os.pathsep) if d]
+    return extra + dirs + [BUNDLED_FONTS]
+
+
+def _scan_fonts():
+    """(family, style) -> file for every TrueType/OpenType file in the platform font folders,
+    the bundled fonts and $FIGKIT_FONT_DIRS (no fontconfig needed: Windows, macOS, minimal Linux)."""
+    if _FONT_INDEX:
+        return _FONT_INDEX
+    for d in _font_dirs():
+        if not d.is_dir():
+            continue
+        for f in d.rglob("*"):
+            if f.suffix.lower() not in (".ttf", ".otf"):
+                continue
+            try:
+                fam, sty = ImageFont.truetype(str(f), 10).getname()
+            except Exception:                                   # unreadable / bitmap fonts
+                continue
+            _FONT_INDEX.setdefault((fam.lower(), (sty or "regular").lower()), str(f))
+    return _FONT_INDEX
+
+
+def find_font(family, bold=False, italic=False):
+    """Path of the installed (or bundled) font file for family + style, or None.
+    Order: fontconfig (Linux, unless $FIGKIT_NO_FONTCONFIG), then a scan of the platform font
+    folders, then the fonts shipped in <repo>/fonts."""
+    style = {(False, False): "Regular", (True, False): "Bold",
+             (False, True): "Italic", (True, True): "Bold Italic"}[(bold, italic)]
+    if shutil.which("fc-match") and not os.environ.get("FIGKIT_NO_FONTCONFIG"):
+        out = subprocess.run(["fc-match", "-f", "%{family}|%{style}|%{file}", f"{family}:style={style}"],
+                             capture_output=True, text=True).stdout
+        fam, sty, f = (out.split("|") + ["", "", ""])[:3]
+        if family.lower() in [x.strip().lower() for x in fam.split(",")] and f:
+            want = _STYLE_NAMES[(bold, italic)]
+            if any(w in sty.lower() for w in want) or (not bold and not italic):
+                return f
+    idx = _scan_fonts()
+    for st in _STYLE_NAMES[(bold, italic)]:
+        if (family.lower(), st) in idx:
+            return idx[(family.lower(), st)]
+    return None
+
+
 def _font_file(bold, italic, family=None):
     family = family or FONT
     key = (family, bold, italic)
     if key in _FONT_CACHE:
         return _FONT_CACHE[key]
-    style = {(False, False): "Regular", (True, False): "Bold",
-             (False, True): "Italic", (True, True): "Bold Italic"}[(bold, italic)]
-    path = None
-    if shutil.which("fc-match"):
-        out = subprocess.run(["fc-match", "-f", "%{family}|%{file}", f"{family}:style={style}"],
-                             capture_output=True, text=True).stdout
-        fam, _, f = out.partition("|")
-        if family.lower() in fam.lower() and f:
-            path = f
+    path = find_font(family, bold, italic)
     if path is None:
-        raise RuntimeError(f"font '{family}' ({style}) not found via fontconfig; install it "
-                           "(e.g. fonts-liberation) or set FIGKIT_FONT to an installed Arial-metric family")
+        style = {(False, False): "Regular", (True, False): "Bold",
+                 (False, True): "Italic", (True, True): "Bold Italic"}[(bold, italic)]
+        raise RuntimeError(f"font '{family}' ({style}) not found; run the installer (it installs the bundled "
+                           f"fonts), install it yourself, or point $FIGKIT_FONT_DIRS at a folder that has it")
     _FONT_CACHE[key] = ImageFont.truetype(path, 100)
     return _FONT_CACHE[key]
 
@@ -471,6 +525,25 @@ class TeX(str):
     """Marks a value (e.g. a table cell) that should be typeset as a formula."""
 
 
+def _pdf_to_png(pdf, png, dpi, transparent=False):
+    """Rasterise page 1 of a PDF: poppler (pdftocairo/pdftoppm) when available, otherwise
+    pypdfium2 (pip install pypdfium2) - so Windows/macOS need no poppler."""
+    pdf, png = Path(pdf), Path(png)
+    tool = "pdftocairo" if transparent else "pdftoppm"
+    if shutil.which(tool) and not os.environ.get("FIGKIT_NO_POPPLER"):
+        args = [tool, "-png", "-r", str(dpi), "-singlefile"] + (["-transp"] if transparent else [])
+        subprocess.run(args + [str(pdf), str(png.with_suffix(""))], check=True)
+        return png
+    try:
+        import pypdfium2 as pdfium
+    except ImportError as e:
+        raise RuntimeError("need poppler (pdftoppm/pdftocairo) or `pip install pypdfium2` to rasterise PDFs") from e
+    page = pdfium.PdfDocument(str(pdf))[0]
+    img = page.render(scale=dpi / 72, fill_color=(255, 255, 255, 0 if transparent else 255)).to_pil()
+    img.convert("RGBA" if transparent else "RGB").save(png)
+    return png
+
+
 def render_tex(tex, color="#1B1B1F"):
     """Typeset `tex` at 10 pt with pdfLaTeX; return (png_path, width_pt, height_pt)."""
     MATH_DIR.mkdir(parents=True, exist_ok=True)
@@ -488,8 +561,7 @@ def render_tex(tex, color="#1B1B1F"):
             if r.returncode != 0:
                 err = [l for l in r.stdout.splitlines() if l.startswith("!")][:3]
                 raise RuntimeError(f"pdflatex failed for {tex!r}: {' | '.join(err) or r.stdout[-400:]}")
-            subprocess.run(["pdftocairo", "-png", "-transp", "-r", str(MATH_DPI), "-singlefile",
-                            "m.pdf", str(png.with_suffix(""))], cwd=tmp, check=True)
+            _pdf_to_png(Path(tmp) / "m.pdf", png, MATH_DPI, transparent=True)
     w, h = Image.open(png).size
     return png, w / MATH_DPI * 72, h / MATH_DPI * 72
 
@@ -671,12 +743,125 @@ def trace_math(shapes, src, region, tex, color="#1B1B1F", delta=60, fit="height"
     return pic
 
 
+# ------------------------------------------------------------------ font embedding
+_P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_FONT_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/font"
+
+
+def _eot(ttf):
+    """Wrap a TrueType/OpenType file as uncompressed Embedded OpenType (EOT v2.1), the format
+    PowerPoint stores in ppt/fonts/*.fntdata."""
+    import struct
+    from fontTools.ttLib import TTFont
+    raw = Path(ttf).read_bytes()
+    t = TTFont(ttf, lazy=True)
+    os2, name = t["OS/2"], t["name"]
+    pn = os2.panose
+    panose = bytes([pn.bFamilyType, pn.bSerifStyle, pn.bWeight, pn.bProportion, pn.bContrast,
+                    pn.bStrokeVariation, pn.bArmStyle, pn.bLetterForm, pn.bMidline, pn.bXHeight])
+    head = struct.pack("<LLL", 0, len(raw), 0x00020001) + struct.pack("<L", 0) + panose
+    head += struct.pack("<BBLHH", 1, 1 if os2.fsSelection & 1 else 0, os2.usWeightClass, os2.fsType, 0x504C)
+    head += struct.pack("<LLLL", os2.ulUnicodeRange1, os2.ulUnicodeRange2, os2.ulUnicodeRange3, os2.ulUnicodeRange4)
+    head += struct.pack("<LL", getattr(os2, "ulCodePageRange1", 0), getattr(os2, "ulCodePageRange2", 0))
+    head += struct.pack("<L", t["head"].checkSumAdjustment) + b"\0" * 16
+    for nid in (1, 2, 5, 4):                                  # family, style, version, full name
+        b = (name.getDebugName(nid) or "").encode("utf-16-le")
+        head += struct.pack("<HH", 0, len(b)) + b
+    head += struct.pack("<HH", 0, 0)                          # Padding5, empty RootString
+    return struct.pack("<L", len(head) + len(raw)) + head[4:] + raw
+
+
+def embed_fonts(pptx, font_files=None):
+    """Embed every font family the slide uses (regular/bold/italic/bold-italic as used, plus
+    regular) into the .pptx, so PowerPoint and WPS show it without the fonts installed.
+    font_files optionally maps (family, bold, italic) -> font path; otherwise fontconfig is used.
+    Fonts whose licence forbids embedding (OS/2 fsType restricted bit) are skipped."""
+    import zipfile
+    from fontTools.ttLib import TTFont
+    pptx = Path(pptx)
+    with zipfile.ZipFile(pptx) as z:
+        items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    used = {}
+    for nm, data in items.items():
+        if not (nm.startswith("ppt/slides/slide") and nm.endswith(".xml")):
+            continue
+        for rpr in etree.fromstring(data).iter(qn("a:rPr"), qn("a:defRPr"), qn("a:endParaRPr")):
+            latin = rpr.find(qn("a:latin"))
+            if latin is None or not latin.get("typeface"):
+                continue
+            fam = latin.get("typeface")
+            st = used.setdefault(fam, {(False, False)})
+            st.add((rpr.get("b") == "1", rpr.get("i") == "1"))
+    if not used:
+        return []
+    ct = etree.fromstring(items["[Content_Types].xml"])
+    ctns = ct.nsmap[None]
+    if not any(d.get("Extension") == "fntdata" for d in ct):
+        etree.SubElement(ct, f"{{{ctns}}}Default", Extension="fntdata", ContentType="application/x-fontdata")
+    rels = etree.fromstring(items["ppt/_rels/presentation.xml.rels"])
+    rns = rels.nsmap[None]
+    pres = etree.fromstring(items["ppt/presentation.xml"])
+    old = pres.find(f"{{{_P}}}embeddedFontLst")
+    if old is not None:
+        pres.remove(old)
+    lst = etree.Element(f"{{{_P}}}embeddedFontLst")
+    anchor = pres.find(f"{{{_P}}}notesSz")
+    anchor.addnext(lst)
+    pres.set("embedTrueTypeFonts", "1")
+    n, done = 0, []
+    for fam, styles in sorted(used.items()):
+        entry = None
+        for tag, (b, i) in (("regular", (False, False)), ("bold", (True, False)),
+                            ("italic", (False, True)), ("boldItalic", (True, True))):
+            if (b, i) not in styles:
+                continue
+            path = (font_files or {}).get((fam, b, i))
+            if path is None:
+                try:
+                    path = _font_file(b, i, fam).path
+                except RuntimeError:
+                    continue
+            if TTFont(path, lazy=True)["OS/2"].fsType & 0x0002:     # restricted licence
+                TRACE_LOG.append(f"font {fam!r} ({tag}) forbids embedding; not embedded")
+                continue
+            n += 1
+            rid, target = f"rIdFigkitFont{n}", f"fonts/figkit_font{n}.fntdata"
+            items[f"ppt/{target}"] = _eot(path)
+            etree.SubElement(rels, f"{{{rns}}}Relationship", Id=rid, Type=_FONT_REL, Target=target)
+            if entry is None:
+                entry = etree.SubElement(lst, f"{{{_P}}}embeddedFont")
+                etree.SubElement(entry, f"{{{_P}}}font", typeface=fam, pitchFamily="2", charset="0")
+            etree.SubElement(entry, f"{{{_P}}}{tag}").set(f"{{{_R}}}id", rid)
+            done.append(f"{fam} {tag}")
+    if not done:
+        pres.remove(lst)
+    items["[Content_Types].xml"] = etree.tostring(ct, xml_declaration=True, encoding="UTF-8", standalone=True)
+    items["ppt/_rels/presentation.xml.rels"] = etree.tostring(rels, xml_declaration=True, encoding="UTF-8",
+                                                              standalone=True)
+    items["ppt/presentation.xml"] = etree.tostring(pres, xml_declaration=True, encoding="UTF-8", standalone=True)
+    tmp = pptx.with_suffix(".tmp.pptx")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for nm in ["[Content_Types].xml"] + [k for k in items if k != "[Content_Types].xml"]:
+            z.writestr(nm, items[nm])
+    tmp.replace(pptx)
+    return done
+
+
 # ------------------------------------------------------------------ output & QA
-def save(prs, out, shrink_warn=0.85):
-    """Save and report every text/formula that had to shrink below `shrink_warn` x its size."""
+def save(prs, out, shrink_warn=0.85, embed=True):
+    """Save, embed the fonts the slide uses (embed=False to skip), and report every
+    text/formula that had to shrink below `shrink_warn` x its size."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     prs.save(out)
+    if embed:
+        try:
+            got = embed_fonts(out)
+            if got:
+                print("embedded fonts: " + ", ".join(got))
+        except ImportError:
+            print("  note: fonts not embedded (pip install fonttools to embed them)")
     small = [(l, a, b) for l, a, b in FIT_LOG if b < a * shrink_warn]
     print(f"saved {out}  ({len(FIT_LOG)} text/formula items)")
     for l, a, b in small:
@@ -693,15 +878,17 @@ _RENDERER_NAMES = {"powerpoint": "Microsoft PowerPoint", "wps": "WPS Office", "l
 
 
 def _render_libreoffice(pptx, png, dpi):
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    soffice = next((c for c in (shutil.which("soffice"), shutil.which("libreoffice"),
+                                r"C:\Program Files\LibreOffice\program\soffice.exe",
+                                r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+                                "/Applications/LibreOffice.app/Contents/MacOS/soffice") if c and Path(c).exists()), None)
     if not soffice:
         raise RuntimeError("LibreOffice (soffice) not found")
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(pptx)],
                        check=True, capture_output=True, timeout=240)
         pdf = Path(tmp) / (pptx.stem + ".pdf")
-        subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", str(pdf), str(png.with_suffix(""))],
-                       check=True)
+        _pdf_to_png(pdf, png, dpi)
 
 
 def _render_com(progid, pptx, png, dpi):
@@ -744,20 +931,22 @@ def _render_wps_linux(pptx, png, dpi):
             subprocess.run([py, str(helper), "--cleanup"], capture_output=True, timeout=60)
         if not pdf.exists():
             raise RuntimeError(f"WPS export failed: {(r.stderr or r.stdout).strip()[-300:]}")
-        subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", str(pdf), str(png.with_suffix(""))],
-                       check=True)
+        _pdf_to_png(pdf, png, dpi)
 
 
 def _render_powerpoint_mac(pptx, png, dpi):
     """macOS: export a PDF with Microsoft PowerPoint via AppleScript, then rasterise it."""
-    with tempfile.TemporaryDirectory() as tmp:
+    box = Path.home() / "Library/Containers/com.microsoft.Powerpoint/Data/tmp"    # sandbox-writable
+    box.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=box) as tmp:
         pdf = Path(tmp) / "slide.pdf"
-        script = (f'tell application "Microsoft PowerPoint"\n open POSIX file "{pptx}"\n'
+        src = Path(tmp) / pptx.name
+        shutil.copy2(pptx, src)
+        script = (f'tell application "Microsoft PowerPoint"\n open POSIX file "{src}"\n'
                   f' save active presentation in POSIX file "{pdf}" as save as PDF\n'
                   f' close active presentation saving no\nend tell')
         subprocess.run(["osascript", "-e", script], check=True, capture_output=True, timeout=240)
-        subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", str(pdf), str(png.with_suffix(""))],
-                       check=True)
+        _pdf_to_png(pdf, png, dpi)
 
 
 def _render_order(backend):

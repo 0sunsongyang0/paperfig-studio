@@ -77,6 +77,8 @@ compare("fig.png", "render.png", "compare.png")
 $M compare 原图.png 导出.png 对照.png
 ```
 
+**字体**：`save()` 默认把幻灯片用到的字体（含粗体/斜体）以 PowerPoint 的 `.fntdata`（EOT）格式嵌入 PPTX——PowerPoint 和 LibreOffice 直接使用，WPS 不读嵌入字体，只用已安装字体，所以交付时提醒用 WPS 的人安装仓库 `fonts/` 里的字体（或运行安装脚本）。字体查找不依赖 fontconfig：fontconfig → 系统字体目录 → 仓库 `fonts/`，Windows/macOS 同样可用。
+
 ## B7 交付
 发送 PPTX + `render.png`（+ `compare.png`），说明：哪些是图片（插画、公式）、怎么改公式、字体（Liberation Sans，Arial 同宽；WPS 在 Linux 下不会把 Arial 映射过去，所以不用 Arial）、只用 LibreOffice 验证过，请在 WPS/PowerPoint 里打开确认。
 

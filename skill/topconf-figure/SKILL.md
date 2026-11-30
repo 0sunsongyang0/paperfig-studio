@@ -47,7 +47,7 @@ description: 为论文主图/框架图/流程图检索 3,449 张顶会 Figure 1 
 4. **写构建脚本**：复制 `examples/demo/stage_b/build.py` 到项目 `figures/<名字>_pptx/build.py` 改写；每个面板一组。文字用 `trace_text`（按原图墨迹定字号、字距、基线），公式用 `trace_math`（论文字体，覆盖在原图公式的位置），小图标用 `ink_lines(color=True)` 定界 + `crop_keyed(bg=None)` 彩色抠出原样放回；形状按测量坐标画。
 5. **核对内容**：图中每个数字和名称都能在论文里找到；图像模型编造的删掉或问用户。
 6. **渲染自检**：`save()` 的缩字报告和 `trace:` 复刻报告清零或可解释 → `render()`（全自动用真实办公软件渲染：Windows 用 PowerPoint，其次 WPS；macOS 用 PowerPoint；Linux 用 WPS（pywpsrpc 驱动的私有实例），都不可用时退回 LibreOffice）→ `compare()` → 原图与渲染图**同区域并排放大**逐区核对（字形、对齐、箭头头部、虚线样式、图标、曲线粗细），修到肉眼看不出差别为止。
-7. **交付**：PPTX + 预览 + 对照图；说明哪些元素是图片（小图标、公式）、公式怎么改、用了哪些字体（需在打开 PPT 的电脑上安装；默认 Liberation Sans，1:1 复刻时按 `fontmatch` 选的字体）、用哪个软件渲染核对过（对照图上有标注）。
+7. **交付**：PPTX（`save()` 默认把用到的字体嵌入，PowerPoint/LibreOffice 免安装；WPS 不读嵌入字体，需要装仓库 `fonts/` 里的字体）+ 预览 + 对照图；说明哪些元素是图片（小图标、公式）、公式怎么改、用了哪些字体（需在打开 PPT 的电脑上安装；默认 Liberation Sans，1:1 复刻时按 `fontmatch` 选的字体）、用哪个软件渲染核对过（对照图上有标注）。
 8. **（可选）放回论文**：用户选定版本后，备份 → 换图（有资源绑定就重新 bind）→ 按原流程编译 → 核对页数与正文描述；覆盖定稿或提交包前先问。
 
 ## 示例

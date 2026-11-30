@@ -44,6 +44,16 @@ SOFTWARE.
 Installed by `npm install` under their own licenses: `@modelcontextprotocol/sdk` (MIT),
 `@huggingface/transformers` (Apache-2.0), `zod` (MIT), and their transitive dependencies.
 
+## Bundled fonts (`fonts/`)
+
+Redistributed unmodified under their own licences (not MIT); full texts in `fonts/`:
+
+- Roboto, Roboto Condensed — Copyright 2011 Google Inc. — Apache License 2.0 (`fonts/LICENSE-Apache-2.0.txt`).
+- Liberation Sans — Digitized data copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc.
+  with Reserved Font Name Liberation — SIL Open Font License 1.1 (`fonts/LICENSE-OFL-1.1.txt`).
+
+figkit embeds these fonts (OS/2 fsType 0 = installable embedding) into the .pptx files it writes.
+
 ## pywpsrpc
 
 `skill/topconf-figure/scripts/wps_export.py` drives WPS Office for Linux through
@@ -52,7 +62,9 @@ pywpsrpc's `examples/rpcwppapi/wpp_convert.py`.  pywpsrpc is installed from PyPI
 
 ## Python / system tools
 
-`python-pptx` (MIT), Pillow (MIT-CMU), NumPy (BSD-3-Clause), lxml (BSD-3-Clause),
+`python-pptx` (MIT), Pillow (MIT-CMU), NumPy (BSD-3-Clause), lxml (BSD-3-Clause), fontTools (MIT),
+pypdfium2 (Apache-2.0 / BSD-3-Clause; bundles PDFium, BSD-3-Clause), pypdf (BSD-3-Clause),
+pywin32 (PSF-2.0, Windows only),
 WPS Office / Microsoft PowerPoint (proprietary, optional render check), LibreOffice (MPL-2.0), poppler-utils (GPL-2.0, used as external programs),
 TeX Live packages `newtx` (LPPL / OFL fonts), `standalone`, `xcolor` (LPPL),
 Liberation fonts (OFL-1.1), Roboto / Roboto Condensed (Apache-2.0 / OFL-1.1) — all installed separately by the user, not bundled.

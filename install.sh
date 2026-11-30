@@ -1,57 +1,71 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 0sunsongyang0 and paperfig-studio contributors
-# One-shot setup for topconf-figure: MCP server + CLI + Claude skill + editable-PPTX tools.
-# Flow2API is NOT required — without it the skill hands you a prompt for Flow / ChatGPT.
+# One-shot setup on Linux and macOS: MCP server + CLI + Claude skill + editable-PPTX tools + fonts.
+# (Windows: use install.ps1.)  Flow2API is NOT required — without it the skill hands you a prompt
+# for Flow / ChatGPT.  Nothing here needs sudo; system packages are only checked and suggested.
 #
-#   ./install.sh           install what can be installed in user space, then report system tools
+#   ./install.sh           install / register everything that lives in user space
 #   ./install.sh --check   report only; change nothing
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="${TOPCONF_FIGURE_HOME:-$HOME/.local/share/topconf-figure}"
 SKILL_SRC="$REPO/skill/topconf-figure"
+VENV="$DATA/venv"
+OS="$(uname)"
 CHECK=0; [ "${1:-}" = "--check" ] && CHECK=1
 
 say() { printf '\n== %s\n' "$*"; }
 run() { if [ "$CHECK" = 1 ]; then echo "  (would run) $*"; else echo "  \$ $*"; "$@"; fi; }
 
-say "1/6 Node.js"
+say "1/7 Node.js"
 if ! command -v node >/dev/null; then
   echo "  node not found: install Node.js >= 18 (nodejs.org, 'sudo apt install nodejs npm' or 'brew install node'), then re-run"
   exit 1
 fi
 echo "  node $(node -v)"
 
-say "2/6 npm dependencies"
+say "2/7 npm dependencies"
 if [ -d "$REPO/node_modules/@modelcontextprotocol" ]; then echo "  already installed"
 else run npm --prefix "$REPO" install; fi
 
-say "3/6 retrieval data (CLIP model + index, ~85 MB, one-time)"
+say "3/7 retrieval data (CLIP model + index, ~85 MB, one-time)"
 if [ -d "$DATA" ] && [ -n "$(ls -A "$DATA" 2>/dev/null)" ]; then echo "  present in $DATA"
 else run node "$REPO/src/cli.mjs" setup; fi
 
-say "4/6 Python packages for the PPT tools"
-if python3 -c "import pptx, PIL, numpy, lxml" 2>/dev/null; then
-  echo "  system python3 already has python-pptx, pillow, numpy, lxml"
-elif [ -x "$DATA/venv/bin/python" ] && "$DATA/venv/bin/python" -c "import pptx, PIL, numpy, lxml" 2>/dev/null; then
-  echo "  venv ready: $DATA/venv"
+say "4/7 Python environment for the PPT tools ($VENV)"
+if ! command -v python3 >/dev/null; then
+  echo "  python3 not found: install Python >= 3.9 ('sudo apt install python3 python3-venv' or 'brew install python'), then re-run"
+  exit 1
+fi
+PKGS="python-pptx pillow numpy lxml fonttools pypdfium2 pypdf"
+MODS="pptx PIL numpy lxml fontTools pypdfium2 pypdf"
+if [ "$OS" = "Linux" ] && { command -v wpp >/dev/null || [ -d /opt/kingsoft/wps-office ]; }; then
+  PKGS="$PKGS pywpsrpc"; MODS="$MODS pywpsrpc"   # render-check slides in WPS automatically
+fi
+[ -x "$VENV/bin/python" ] || run python3 -m venv "$VENV"
+if [ -x "$VENV/bin/python" ] && "$VENV/bin/python" -c "import os, importlib; [importlib.import_module(m) for m in '$MODS'.split()]; os._exit(0)" 2>/dev/null; then
+  echo "  ready: $PKGS"
 else
-  run python3 -m venv "$DATA/venv"
-  run "$DATA/venv/bin/pip" install -q python-pptx pillow numpy lxml
+  run "$VENV/bin/python" -m pip install -q $PKGS
 fi
 
-if [ "$(uname)" = "Linux" ] && { command -v wpp >/dev/null || [ -d /opt/kingsoft/wps-office ]; }; then
-  PY="$DATA/venv/bin/python"; [ -x "$PY" ] || PY=python3
-  if "$PY" -c "import os, pywpsrpc; os._exit(0)" 2>/dev/null; then
-    echo "  WPS automation (pywpsrpc) ready"
-  else
-    echo "  WPS for Linux found: installing pywpsrpc so slides are render-checked in WPS automatically"
-    [ -x "$DATA/venv/bin/python" ] || run python3 -m venv "$DATA/venv"
-    run "$DATA/venv/bin/pip" install -q pywpsrpc python-pptx pillow numpy lxml
-  fi
-fi
+say "5/7 fonts (Roboto, Roboto Condensed, Liberation Sans) for the current user"
+if [ "$OS" = "Darwin" ]; then FDEST="$HOME/Library/Fonts"; else FDEST="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/paperfig-studio"; fi
+added=0
+FCLIST="$(command -v fc-list >/dev/null && fc-list 2>/dev/null || true)"
+for f in "$REPO"/fonts/*.ttf; do
+  b="$(basename "$f")"
+  case "$FCLIST" in *"/$b:"*) continue;; esac  # this exact font file is already installed
+  if [ -e "$FDEST/$b" ] || [ -e "/Library/Fonts/$b" ]; then continue; fi
+  if [ "$CHECK" = 1 ]; then echo "  (would install) $b"; continue; fi
+  mkdir -p "$FDEST" && cp "$f" "$FDEST/" && added=$((added + 1)) && echo "  installed $b"
+done
+if [ "$added" -gt 0 ] && command -v fc-cache >/dev/null; then run fc-cache -f "$FDEST" >/dev/null; fi
+if [ "$added" -eq 0 ] && [ "$CHECK" = 0 ]; then echo "  all bundled fonts already installed"; fi
+echo "  (restart WPS / PowerPoint / LibreOffice if they were open, so they see new fonts)"
 
-say "5/6 skill, CLI and MCP registration"
+say "6/7 skill, CLI and MCP registration"
 if [ -e "$HOME/.claude/skills/topconf-figure" ]; then echo "  skill: $HOME/.claude/skills/topconf-figure"
 else run mkdir -p "$HOME/.claude/skills"; run ln -s "$SKILL_SRC" "$HOME/.claude/skills/topconf-figure"; fi
 if [ -e "$HOME/.local/bin/topconf-figure" ]; then echo "  CLI: $HOME/.local/bin/topconf-figure"
@@ -64,8 +78,9 @@ else
   echo "    \"topconf-figure\": {\"command\": \"node\", \"args\": [\"$REPO/src/server.mjs\"]}"
 fi
 
-say "6/6 system tools (need sudo/brew, so only checked here)"
-"$SKILL_SRC/scripts/figpy" "$SKILL_SRC/scripts/check_env.py" || true
+say "7/7 system tools (need sudo/brew, so only checked here)"
+if [ -x "$VENV/bin/python" ]; then "$VENV/bin/python" "$SKILL_SRC/scripts/check_env.py" || true
+else echo "  (run without --check first to create $VENV)"; fi
 
 echo
-echo "Done. In Claude Code: /topconf-figure  (Flow2API optional; see README for direct generation)."
+echo "Done. In Claude Code: /topconf-figure  (Flow2API optional; see docs/DEPLOYMENT.md)."

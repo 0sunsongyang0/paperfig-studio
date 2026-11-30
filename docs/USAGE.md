@@ -63,7 +63,7 @@ paperfig-studio 的入口是 Claude skill `topconf-figure`。在 Claude Code（�
 - 公式：告诉 skill 改哪条，或改 `build.py` 里对应的 TeX 后重新运行；
 - 整体重新生成：`skill/topconf-figure/scripts/figpy build.py --render`。
 
-**注意**：打开 PPT 的电脑需要装有 PPT 里用到的字体（交付时 skill 会列出）；缺字体时 WPS / PowerPoint 会换用别的字体，可能导致断词或错位。
+**字体**：生成的 PPT 已**内嵌**所用字体，PowerPoint（Windows/macOS）和 LibreOffice 打开即显示原样，不必安装。WPS 不读取内嵌字体，用 WPS 打开的电脑需要安装这些字体：运行安装脚本，或把仓库的 `fonts/` 文件夹发过去双击安装。
 
 ## 场景三：放回论文
 
@@ -94,7 +94,7 @@ topconf-figure search "your paper title and abstract" -p framework,pipeline -k 1
 topconf-figure show <id> <id>                                                        # 下载参考图并打印路径
 topconf-figure prompt --paper-file paper.md --guide-file guide.md --target overview -r <id> -r <id>   # 组装提示词
 ```
-PPT 重建：复制 `examples/demo/stage_b/build.py`，按 `references/ppt-rebuild.md` 修改后运行。测量工具：
+PPT 重建：复制 `examples/demo/stage_b/build.py`，按 `references/ppt-rebuild.md` 修改后运行。Windows 上把下面的 `figpy` 换成 `figpy.cmd`、路径分隔符换成 `\`。测量工具：
 
 ```bash
 M="skill/topconf-figure/scripts/figpy skill/topconf-figure/scripts/measure.py"
@@ -113,7 +113,9 @@ $M fonts paper.pdf                           # 论文的数学字体
 
 **公式字体怎么确定的？** 从论文实际提交的 PDF 里读取嵌入字体（`measure.py fonts`）；注意有些模板会按编译引擎切换字体，所以一定要用实际提交的那份 PDF。
 
-**WPS 打开后文字断行或错位？** 说明这台电脑缺少 PPT 里用的字体。安装对应字体即可；默认字体 Liberation Sans 与 Arial 等宽。
+**WPS 打开后文字断行或错位？** WPS 不使用 PPT 里内嵌的字体，说明这台电脑缺少 PPT 里用的字体：运行安装脚本或安装仓库 `fonts/` 里的字体即可。
+
+**支持 Windows 和 macOS 吗？** 支持，提供 `install.ps1`（Windows）和 `install.sh`（macOS/Linux）。字体查找、PDF 栅格化都有不依赖 Linux 工具的实现；渲染核对在 Windows 用 PowerPoint/WPS，macOS 用 PowerPoint。维护者只在 Linux 上实测过，其他平台的问题欢迎提 Issue。
 
 **在 Linux 上是用 WPS 核对的吗？** 是的，自动完成：通过 WPS 自带的 RPC 自动化接口（pywpsrpc）启动一个私有的 WPS 实例导出，不会打扰你正在用的 WPS。也可以对任意两张图运行 `measure.py compare 原图.png 导出.png 对照.png`，得到「原图 | 导出 | 差异热图」三联图。
 

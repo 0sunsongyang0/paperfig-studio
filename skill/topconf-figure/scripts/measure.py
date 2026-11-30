@@ -110,11 +110,33 @@ MATH_HINTS = [
 ]
 
 
+def _pdf_font_names(pdf):
+    """Embedded font names: pdffonts (poppler) if present, else pypdf (pip install pypdf)."""
+    if shutil.which("pdffonts"):
+        out = subprocess.run(["pdffonts", pdf], capture_output=True, text=True).stdout
+        return {l.split()[0] for l in out.splitlines()[2:] if l.strip()}
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        sys.exit("need pdffonts (poppler) or `pip install pypdf` to list a PDF's fonts")
+    names = set()
+
+    def walk(font):
+        font = font.get_object()
+        if "/BaseFont" in font:
+            names.add(str(font["/BaseFont"]).lstrip("/"))
+        for d in font.get("/DescendantFonts", []):
+            walk(d)
+    for page in PdfReader(pdf).pages:
+        res = page.get("/Resources")
+        fonts = res.get_object().get("/Font") if res else None
+        for f in (fonts.get_object().values() if fonts else []):
+            walk(f)
+    return names
+
+
 def cmd_fonts(a):
-    if not shutil.which("pdffonts"):
-        sys.exit("pdffonts (poppler-utils) not found")
-    out = subprocess.run(["pdffonts", a.pdf], capture_output=True, text=True).stdout
-    names = sorted({re.sub(r"^[A-Z]{6}\+", "", l.split()[0]) for l in out.splitlines()[2:] if l.strip()})
+    names = sorted({re.sub(r"^[A-Z]{6}\+", "", n) for n in _pdf_font_names(a.pdf)})
     print("embedded fonts:", ", ".join(names) or "(none)")
     hits = [hint for pat, hint in MATH_HINTS if any(re.search(pat, n) for n in names)]
     print("math preamble:", hits[0] if hits else
@@ -156,10 +178,10 @@ def cmd_ink(a):
 
 
 def _family_file(family, bold):
-    out = subprocess.run(["fc-match", "-f", "%{family}|%{file}", f"{family}:style={'Bold' if bold else 'Regular'}"],
-                         capture_output=True, text=True).stdout
-    fam, _, f = out.partition("|")
-    return f if family.lower() in fam.lower() else None
+    """Font file for family/style on any OS (fontconfig, platform font folders, bundled fonts)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from figkit import find_font
+    return find_font(family, bold, False)
 
 
 def cmd_fontmatch(a):
