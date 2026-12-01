@@ -5,7 +5,9 @@
 
 Stage A (references + prompt hand-off) needs only Node.js and the retrieval data.
 Stage B (image -> editable PPTX) needs the Python packages, pdfLaTeX with newtx (formulas), a PDF
-rasteriser (poppler or pypdfium2) and the fonts (bundled in <repo>/fonts; the installers install them).
+rasteriser (poppler or pypdfium2) and the fonts (bundled in <repo>/fonts; the installers install them;
+the academic style uses the first installed font of each class: Times New Roman / Arial / SimSun / SimHei
+when present, else the bundled Liberation Serif / Sans and Noto Serif / Sans CJK SC).
 Render check: WPS (Linux, via pywpsrpc) / PowerPoint or WPS (Windows, pywin32) / PowerPoint (macOS),
 falling back to LibreOffice.  Flow2API is optional.  Exit code 0 when stage B is fully usable.
 """
@@ -55,11 +57,20 @@ if not missing:
     sys.path.insert(0, str(HERE))
     import figkit as fk                                     # noqa: E402
 
-for fam in ("Liberation Sans", "Roboto", "Roboto Condensed"):
+for fam in ("Liberation Sans", "Roboto", "Roboto Condensed"):          # 1:1 tracing (AI-draft lettering)
     path = fk.find_font(fam) if fk else None
-    bundled = bool(path) and Path(path).resolve().parent == fk.BUNDLED_FONTS
+    bundled = bool(path) and Path(path).resolve().parent == fk.BUNDLED_FONTS.resolve()
     report(f"font: {fam}" + (" (bundled copy only - run the installer so WPS/LibreOffice see it)" if bundled else ""),
            bool(path), f"run {installer} (installs the bundled fonts for your user)")
+for cls in ("serif", "sans", "serif-cjk", "sans-cjk"):                  # academic style: Times/Arial + Songti/Heiti
+    try:
+        fam = fk.resolve_font(cls) if fk else None
+    except RuntimeError:
+        fam = None
+    path = fk.find_font(fam) if fam else None
+    bundled = bool(path) and Path(path).resolve().parent == fk.BUNDLED_FONTS.resolve()
+    report(f"font class {cls}: {fam or '-'}" + (" (bundled copy only - run the installer so WPS sees it)" if bundled
+                                                 else ""), bool(fam), f"run {installer}")
 
 report("pdflatex", bool(shutil.which("pdflatex")),
        pkg("texlive-latex-extra texlive-fonts-extra", "--cask mactex-no-gui", "install MiKTeX or TeX Live"))

@@ -50,19 +50,27 @@ else
   run "$VENV/bin/python" -m pip install -q $PKGS
 fi
 
-say "5/7 fonts (Roboto, Roboto Condensed, Liberation Sans) for the current user"
+say "5/7 fonts (Liberation Serif / Sans, Roboto; Noto CJK SC subsets only if no Songti/Heiti font) for the current user"
 if [ "$OS" = "Darwin" ]; then FDEST="$HOME/Library/Fonts"; else FDEST="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/paperfig-studio"; fi
 added=0
 FCLIST="$(command -v fc-list >/dev/null && fc-list 2>/dev/null || true)"
-for f in "$REPO"/fonts/*.ttf; do
+# figkit decides: every Latin font, and a CJK subset only when no font of its class is installed
+LIST=""
+if [ -x "$VENV/bin/python" ]; then
+  LIST="$("$VENV/bin/python" "$SKILL_SRC/scripts/figkit.py" fonts --install-list 2>/dev/null || true)"
+fi
+[ -n "$LIST" ] || LIST="$(ls "$REPO"/fonts/*.ttf)"
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
   b="$(basename "$f")"
   case "$FCLIST" in *"/$b:"*) continue;; esac  # this exact font file is already installed
   if [ -e "$FDEST/$b" ] || [ -e "/Library/Fonts/$b" ]; then continue; fi
   if [ "$CHECK" = 1 ]; then echo "  (would install) $b"; continue; fi
   mkdir -p "$FDEST" && cp "$f" "$FDEST/" && added=$((added + 1)) && echo "  installed $b"
-done
+done <<< "$LIST"
 if [ "$added" -gt 0 ] && command -v fc-cache >/dev/null; then run fc-cache -f "$FDEST" >/dev/null; fi
-if [ "$added" -eq 0 ] && [ "$CHECK" = 0 ]; then echo "  all bundled fonts already installed"; fi
+if [ "$added" -eq 0 ] && [ "$CHECK" = 0 ]; then echo "  all needed fonts already installed"; fi
+[ -x "$VENV/bin/python" ] && "$VENV/bin/python" "$SKILL_SRC/scripts/figkit.py" fonts 2>/dev/null | sed 's/^/  /' || true
 echo "  (restart WPS / PowerPoint / LibreOffice if they were open, so they see new fonts)"
 
 say "6/7 skill, CLI and MCP registration"

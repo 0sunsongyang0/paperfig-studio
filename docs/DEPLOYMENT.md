@@ -17,7 +17,7 @@
 | Node.js ≥ 18 + npm | MCP 服务、检索、CLI | 必需 | `sudo apt install nodejs npm` | `brew install node` | [nodejs.org](https://nodejs.org) 安装包 |
 | Python ≥ 3.9 | PPT 重建工具 | 转 PPT 时必需 | `sudo apt install python3 python3-venv` | 系统自带或 `brew install python` | [python.org](https://www.python.org) 安装包（勾选 Add to PATH） |
 | Python 包 | python-pptx、Pillow、NumPy、lxml、fontTools、pypdfium2、pypdf（+ Linux 有 WPS 时 pywpsrpc，Windows 上 pywin32） | 转 PPT 时必需 | 安装脚本自动装进专用虚拟环境 | 同左 | 同左 |
-| 字体 | Roboto、Roboto Condensed、Liberation Sans | 转 PPT 时必需 | **仓库自带**，安装脚本装到用户字体目录 | 同左 | 同左 |
+| 字体 | 1:1 复刻：Roboto、Roboto Condensed、Liberation Sans；学术风格：Liberation Serif / Sans、思源宋体 / 黑体（Noto Serif / Sans CJK SC，GB2312 子集） | 转 PPT 时必需 | **仓库自带**，安装脚本装到用户字体目录（中文子集只在系统没有宋体/黑体类字体时安装） | 同左（系统已有宋体-简/黑体-简则用系统的） | 同左（系统已有宋体/黑体则用系统的） |
 | pdfLaTeX + newtx / standalone / xcolor | 公式按论文字体排版 | 转 PPT 时必需 | `sudo apt install texlive-latex-extra texlive-fonts-extra` | `brew install --cask mactex-no-gui` | [MiKTeX](https://miktex.org)（缺的宏包首次使用时自动装）或 TeX Live |
 | poppler-utils | PDF 栅格化、读论文字体 | 可选（没有就用 pypdfium2 / pypdf） | `sudo apt install poppler-utils` | `brew install poppler` | 不需要 |
 | 真实办公软件 | 自动渲染核对 | 推荐 | WPS Office for Linux | Microsoft PowerPoint | PowerPoint 或 WPS |
@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Check   # 只检查
 2. `npm install`（`.npmrc` 已跳过 onnxruntime 的 CUDA 下载）；
 3. 下载检索数据与 CLIP 模型（约 85 MB，存到 `~/.local/share/topconf-figure`，Windows 为 `%USERPROFILE%\.local\share\topconf-figure`）；
 4. 在该目录下建 Python 虚拟环境 `venv`，安装 PPT 工具需要的包；
-5. 把仓库 `fonts/` 里的字体装到**当前用户**的字体目录（Linux `~/.local/share/fonts/paperfig-studio` 并刷新字体缓存；macOS `~/Library/Fonts`；Windows `%LOCALAPPDATA%\Microsoft\Windows\Fonts` 并写入当前用户注册表）。系统里已有同名字体文件的会跳过；
+5. 把仓库 `fonts/` 里的字体装到**当前用户**的字体目录（Linux `~/.local/share/fonts/paperfig-studio` 并刷新字体缓存；macOS `~/Library/Fonts`；Windows `%LOCALAPPDATA%\Microsoft\Windows\Fonts` 并写入当前用户注册表）。系统里已有同名字体文件的会跳过；思源宋体/黑体子集只在系统里没有任何宋体/黑体类字体（宋体、黑体、宋体-简、黑体-简、完整的思源/Noto CJK 等）时才装，装哪些由 `figkit.py fonts --install-list` 决定；
 6. 注册 skill（Linux/macOS 软链接，Windows 目录联接）、CLI，以及用 `claude mcp add -s user` 注册 MCP 服务（没有 `claude` 命令时打印配置片段）；
 7. 运行环境检查，列出缺少的组件和对应安装命令。**需要系统管理员权限的软件（TeX、办公软件等）只提示不安装。**
 
@@ -93,10 +93,12 @@ python3 -m venv ~/.local/share/topconf-figure/venv       # Windows: py -3 -m ven
 
 ## 5. 字体是怎么处理的
 
-- **测量**：figkit 按「fontconfig → 系统字体目录 → 仓库 `fonts/`」的顺序找字体文件，用来计算字号和字距，所以即使字体没装上也能正确排版。
-- **嵌入**：生成的 `.pptx` 会把用到的字体（及其粗体/斜体）**嵌入文件**。PowerPoint（Windows/macOS）和 LibreOffice 打开时直接使用嵌入字体，对方电脑不必安装。
+- **测量**：figkit 按「fontconfig → 系统字体目录（含 .ttc 字体集合）→ 仓库 `fonts/`」的顺序找字体文件，用来计算字号和字距，所以即使字体没装上也能正确排版；不依赖 fontconfig，Windows/macOS 同样可用。中英混排时汉字用中文字体测宽，其余用英文字体测宽。
+- **选哪种字体（学术风格）**：按字体类的回退链取第一个已安装的——英文衬线 Times New Roman → Liberation Serif → TeX Gyre Termes …；英文无衬线 Arial → Liberation Sans → Helvetica …；宋体 SimSun → 宋体-简 → 思源宋体；黑体 SimHei → 黑体-简 → 思源黑体。商业字体只在已安装时使用、绝不打包。`python3 skill/topconf-figure/scripts/figkit.py fonts` 查看本机的结果；`FIGKIT_PORTABLE=1` 只用仓库自带字体。每个文字 run 同时写英文字体（`a:latin`）和中文字体（`a:ea`），并带 panose 信息，缺字体时办公软件能找相近的替代。
+- **嵌入**：生成的 `.pptx` 会把用到的 TrueType 字体（及其粗体/斜体）**嵌入文件**，大的中文 TrueType 字体只嵌入用到的字。PowerPoint（Windows/macOS）和 LibreOffice 打开时直接使用嵌入字体，对方电脑不必安装。思源宋体/黑体、TeX Gyre 是 CFF 轮廓的 OpenType，PowerPoint 无法嵌入，会在 `save()` 报告里注明。
 - **WPS**：WPS 不读取 `.pptx` 里的嵌入字体（已在 WPS for Linux 12 上验证），只用系统已安装的字体。所以用 WPS 打开的电脑需要装这些字体：运行安装脚本，或把仓库的 `fonts/` 文件夹发给对方双击安装。
-- 字体许可见 [fonts/README.md](../fonts/README.md)：Roboto 系列为 Apache-2.0，Liberation Sans 为 OFL-1.1，均允许再分发和嵌入。
+- **中文字体为什么是子集**：完整的思源 SC 字体每个字重 16–27 MB；仓库只带 Regular 字重的 GB2312 子集（6763 个汉字加符号，宋体 4.1 MB + 黑体 3.0 MB），粗体由办公软件合成。系统里有完整的中文字体时优先用系统的。
+- 字体许可见 [fonts/README.md](../fonts/README.md)：Roboto 系列为 Apache-2.0，Liberation Sans / Serif 与思源（Noto CJK）为 OFL-1.1，均允许再分发；Roboto 与 Liberation 允许嵌入。
 
 ## 6. 验证部署
 

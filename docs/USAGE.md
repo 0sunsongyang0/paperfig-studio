@@ -63,7 +63,22 @@ paperfig-studio 的入口是 Claude skill `topconf-figure`。在 Claude Code（�
 - 公式：告诉 skill 改哪条，或改 `build.py` 里对应的 TeX 后重新运行；
 - 整体重新生成：`skill/topconf-figure/scripts/figpy build.py --render`。
 
-**字体**：生成的 PPT 已**内嵌**所用字体，PowerPoint（Windows/macOS）和 LibreOffice 打开即显示原样，不必安装。WPS 不读取内嵌字体，用 WPS 打开的电脑需要安装这些字体：运行安装脚本，或把仓库的 `fonts/` 文件夹发过去双击安装。
+**字体**：生成的 PPT 已**内嵌**所用的 TrueType 字体，PowerPoint（Windows/macOS）和 LibreOffice 打开即显示原样，不必安装（思源宋体/黑体是 CFF 字体，PowerPoint 无法嵌入，需要安装）。WPS 不读取内嵌字体，用 WPS 打开的电脑需要安装这些字体：运行安装脚本，或把仓库的 `fonts/` 文件夹发过去双击安装。
+
+## 场景二（续）：AI 味太重 → 学术风格
+
+```
+/topconf-figure 这张 PPT AI 味太重，改成论文风格
+```
+
+同一个重建脚本切换到学术风格（`set_style("academic")`，或 `FIGKIT_STYLE=academic` 运行），**布局、内容和小图标都不变**（图标按草图原样保留，不改材质），只统一"论文味"：
+
+- **字体按角色统一**：面板标题用黑体 + Arial 系，其余用宋体 + Times 系（`scheme="mixed"`，也可选全衬线 `serif` 或全无衬线 `sans`）。每个文字 run 同时设置英文字体（`a:latin`）和中文字体（`a:ea`），中英混排正确。电脑上装了 Times New Roman / Arial / 宋体 / 黑体就优先用它们，否则用仓库自带的 Liberation Serif / Sans（字宽与 TNR / Arial 相同）和思源宋体 / 黑体；
+- **字号分四级**：按论文里的印刷尺寸换算（面板标题 9 pt、组件名 8 pt 粗、正文 8 pt、注释 7 pt，默认图宽 6.75 in），不再一处一个字号，也不再满屏粗体；
+- **配色**：映射到色盲友好色板（默认 Okabe–Ito），面板接近白色、方框浅色、描边同色系；面板标题取面板的深色调；自动做色盲模拟检查；
+- **去掉 AI 痕迹**：渐变改纯色，波浪叠纸卡片改平整卡片，表格改三线表，线宽和箭头统一，圆角变小，图内大标题移进图注（另存为 `.caption.txt`）。
+
+示例见 `skill/topconf-figure/examples/demo/stage_b/before_after.png`（上为 1:1 版，下为学术风格版）。问题清单和每一项的依据见 [references/academic-style.md](../skill/topconf-figure/references/academic-style.md)。
 
 ## 场景三：放回论文
 

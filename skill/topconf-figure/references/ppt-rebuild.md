@@ -47,9 +47,17 @@ $M fontmatch fig.png 200 140 570 200 "Difficulty Scoring" --bold   # 哪种字�
 - **字体**：先用 `measure.py fontmatch` 对几段常规文字和粗体标题挑字体（AI 图常用窄体，如 Roboto Condensed）；`trace_text(family=[候选1, 候选2])` 会逐段自动挑字距最小的那个。
 - **文字**：`trace_text(g, SRC, 区域, ["第一行", "第二行"], bold=...)`——字号由原图字高算、字距补到原图字宽、左缘和基线对齐（基线偏移按字体在 LibreOffice 中实测一次并缓存）；每行一个文本框。区域要**只框住文字**：边框、箭头尖、波浪底边、抗锯齿边会让字被压扁或放大，`save()` 的 `trace:` 报告会点名。
 - **公式**：`trace_math(g, SRC, 区域, r"$...$")`——用论文字体排版，按原图公式的墨迹高度缩放、以墨迹中心对齐；Times 系数学字体比 AI 图的无衬线公式宽，会以宽度封顶（报告里显示为原高度的百分比），这是用论文字体的必然取舍。
-- **小图标**（金币、对勾、叉号、机器人、大脑……）：`ink_lines(SRC, 区域, color=True)` 自动找边界 → `crop_keyed(SRC, 边界+3px, None, 输出)` 逐行估计背景（含渐变）去底，保留原色 → `picture` 放回原位。
+- **小图标**（金币、对勾、叉号、机器人、大脑……）：`trace_icon(g, SRC, 区域, 名字)`——`ink_lines(color=True)` 自动找边界，`crop_keyed` 逐行估计背景（含渐变）去底，保留原色原样放回。图标是什么样，PPT 里就是什么样（学术风格也不改材质）。
 - **形状细节**：渐变框 `box(..., grad=(上, 下))`；叠纸卡片 `doc_card`；任意轮廓 `shape_path`；箭头头部用 `poly(..., head_px=(长, 宽))` 按原图像素画；虚线样式 `dash="dot"/"dash"/"long"`；曲线、坐标轴的线宽和颜色照原图取样。
 - **核对**：原图与渲染图同区域并排放大（见 demo 的做法），也可以对同一区域分别跑 `ink_lines` 比较坐标，误差应在几个像素内。
+- **为两种风格做准备**：文字标 `role=`（title / panel / head / body / note），线标 `role=`（connector / axis / data），表格用 `table()`，叠纸卡片用 `doc_card(back=…)`，公式里的普通词用 `tex_text("…")`。1:1 输出不受影响，切到学术风格时直接可用。
+
+### 学术风格（去 AI 味，见 academic-style.md）
+用户觉得 1:1 版"AI 味重"时，**不要重写脚本**，在 `new_slide` 前加 `set_style("academic")`（或 `FIGKIT_STYLE=academic` 运行）：
+- 布局、内容、小图标不变；字体按角色统一（默认 mixed：面板标题黑体 + Arial 系，其余宋体 + Times 系，每个 run 同时写 `a:latin` 与 `a:ea`），字号按印刷尺寸分四级（9 / 8 粗 / 8 / 7 pt，`print_width_in` 默认 6.75 in）；
+- 颜色映射到色盲友好色板（默认 Okabe–Ito），面板近白、节点浅色、边框同色系；渐变改纯色，叠纸卡片改平整卡片，表格改三线表，线宽和箭头统一，圆角变小；
+- 图内大标题移到 `<输出>.caption.txt`，并裁掉留下的空带；面板标题取面板色系的深色调；
+- 检查 `save()` 报告里的 `font:` / `colour:` / `colour-blind check` / `shrunk:`，再用 `measure.py style` 与顶会图对比、`measure.py cvd` 看色盲效果，并和 1:1 版并排放大核对。
 
 ## B4 公式规则
 - 判定：含希腊字母、上下标、函数记号（如 `F_c(d)`, `P(·)`, `\tau=0.5`）的一律 `math_pic`；纯计数标注（n=108、M=139）可保持普通文字，除非用户要求统一。
@@ -77,10 +85,10 @@ compare("fig.png", "render.png", "compare.png")
 $M compare 原图.png 导出.png 对照.png
 ```
 
-**字体**：`save()` 默认把幻灯片用到的字体（含粗体/斜体）以 PowerPoint 的 `.fntdata`（EOT）格式嵌入 PPTX——PowerPoint 和 LibreOffice 直接使用，WPS 不读嵌入字体，只用已安装字体，所以交付时提醒用 WPS 的人安装仓库 `fonts/` 里的字体（或运行安装脚本）。字体查找不依赖 fontconfig：fontconfig → 系统字体目录 → 仓库 `fonts/`，Windows/macOS 同样可用。
+**字体**：`save()` 默认把幻灯片用到的字体（`a:latin` 和 `a:ea`，含粗体/斜体）以 PowerPoint 的 `.fntdata`（EOT）格式嵌入 PPTX——PowerPoint 和 LibreOffice 直接使用；大字体（中文 TrueType）只嵌入用到的字；CFF 轮廓的 OTF（思源、TeX Gyre）PowerPoint 无法嵌入，会跳过并在报告里说明。WPS 不读嵌入字体，只用已安装字体，所以交付时提醒用 WPS 的人安装仓库 `fonts/` 里的字体（或运行安装脚本）。字体查找不依赖 fontconfig：fontconfig → 系统字体目录（含 .ttc 字体集合）→ 仓库 `fonts/`，Windows/macOS 同样可用；`figkit.py fonts` 列出每个字体类在本机解析到的字体。
 
 ## B7 交付
-发送 PPTX + `render.png`（+ `compare.png`），说明：哪些是图片（插画、公式）、怎么改公式、字体（Liberation Sans，Arial 同宽；WPS 在 Linux 下不会把 Arial 映射过去，所以不用 Arial）、只用 LibreOffice 验证过，请在 WPS/PowerPoint 里打开确认。
+发送 PPTX + `render.png`（+ `compare.png`；学术风格再加 1:1 与学术版的对比图和 `.caption.txt`），说明：哪些是图片（插画、公式）、怎么改公式、字体（`save()` 的 `font:` 行；Linux 上是 Liberation Sans/Serif 与思源宋体/黑体，Windows/macOS 上若装了 Times New Roman/Arial/宋体/黑体就用它们，字宽一致）、用哪个软件渲染核对过（`render()` 自动选；只退回到 LibreOffice 时要明说）。
 
 ## B8（可选）放回论文
 - 用户选哪张图就用哪张；如果他选的是旧版或有明显瑕疵（断词、旧连线），先指出再按他的决定执行。

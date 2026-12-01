@@ -19,6 +19,10 @@
   measure.py compare SOURCE EXPORT OUT [--crop x0 y0 x1 y1]
                     check a slide exported by hand from WPS / PowerPoint (File > Export as image)
                     against the source: source | export | difference heat-map, plus mean difference
+  measure.py style  IMG [IMG ...]                   "AI look" metrics (white background, tinted area,
+                    saturated pixels, dark ink) next to the range of 180 published Figure 1s
+  measure.py cvd    IMG OUT                         the image as seen with deuteranopia, protanopia and
+                    tritanopia (Machado et al. 2009), stacked under the original
 """
 import argparse
 import os
@@ -178,10 +182,11 @@ def cmd_ink(a):
 
 
 def _family_file(family, bold):
-    """Font file for family/style on any OS (fontconfig, platform font folders, bundled fonts)."""
+    """(font file, face index) for family/style on any OS (fontconfig, platform font folders,
+    bundled fonts)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from figkit import find_font
-    return find_font(family, bold, False)
+    from figkit import find_face
+    return find_face(family, bold, False)
 
 
 def cmd_fontmatch(a):
@@ -194,10 +199,10 @@ def cmd_fontmatch(a):
     fams = [f.strip() for f in a.fonts.split(",")]
     rows = []
     for fam in fams:
-        path = _family_file(fam, a.bold)
-        if not path:
+        face = _family_file(fam, a.bold)
+        if not face:
             print(f"  {fam:28s} not installed"); continue
-        f = ImageFont.truetype(path, 200)
+        f = ImageFont.truetype(face[0], 200, index=face[1])
         L, T, Rr, B = f.getbbox(a.text)
         scale = (b - t) / (B - T)
         rows.append((abs((Rr - L) * scale / (r - l) - 1), fam, 200 * scale * 960 / W, (Rr - L) * scale / (r - l)))
@@ -225,6 +230,72 @@ def cmd_compare(a):
     out.save(a.out)
     print(f"{a.out}: source / export / difference; mean abs difference {d.mean():.2f} (0-255), "
           f"pixels differing by >60: {(d > 60).mean():.1%}")
+
+
+# Reference: 180 framework / pipeline / architecture Figure 1s from the gallery (2023-2026, 30 per venue:
+# AAAI, ACL, CVPR, ICLR, ICML, NeurIPS), measured at <= 1000 px.  (p10, median, p90)
+STYLE_REF = {"white": (0.343, 0.645, 0.788), "tinted": (0.027, 0.106, 0.380),
+             "strong": (0.001, 0.017, 0.072), "dark": (0.014, 0.036, 0.095)}
+STYLE_DOC = {"white": "near-white background (L*>95, C*<6)", "tinted": "light tinted fills (C*>=6, L*>=80)",
+             "strong": "saturated pixels (C*>=40)", "dark": "dark ink: lines + text (L*<35)"}
+
+
+def _lab(a):
+    a = a / 255.0
+    a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    M = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+    xyz = a @ M.T / np.array([0.9505, 1.0, 1.089])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    L = 116 * f[..., 1] - 16
+    return L, np.hypot(500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2]))
+
+
+def style_metrics(img):
+    im = Image.open(img).convert("RGB")
+    im.thumbnail((1000, 1000))
+    L, C = _lab(np.asarray(im).astype(float))
+    return {"white": float(((L > 95) & (C < 6)).mean()), "tinted": float(((C >= 6) & (L >= 80)).mean()),
+            "strong": float((C >= 40).mean()), "dark": float((L < 35).mean())}
+
+
+def cmd_style(a):
+    rows = [(os.path.basename(p), style_metrics(p)) for p in a.imgs]
+    w = max(len(n) for n, _ in rows)
+    print(f"{'metric':8s} {'published p10-median-p90':>26s}   " + "   ".join(f"{n:>{w}s}" for n, _ in rows))
+    for k, (lo, med, hi) in STYLE_REF.items():
+        cells = []
+        for _, m in rows:
+            v = m[k]
+            flag = " " if lo <= v <= hi else ("+" if v > hi else "-")
+            cells.append(f"{v:>{w - 1}.1%}{flag}")
+        print(f"{k:8s} {lo:7.1%} {med:7.1%} {hi:7.1%}      " + "   ".join(cells) + f"   {STYLE_DOC[k]}")
+    print("(+ / - : above / below the middle 80 % of published figures)")
+
+
+CVD = {"deuteranopia": [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413],
+                        [-0.011820, 0.042940, 0.968881]],
+       "protanopia": [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216],
+                      [-0.003882, -0.048116, 1.051998]],
+       "tritanopia": [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602],
+                      [0.004733, 0.691367, 0.303900]]}
+
+
+def cmd_cvd(a):
+    im = Image.open(a.img).convert("RGB")
+    c = np.asarray(im).astype(float) / 255
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    tiles = [("original", im)]
+    for kind, m in CVD.items():
+        sim = np.clip(lin @ np.array(m).T, 0, 1)
+        srgb = np.where(sim <= 0.0031308, 12.92 * sim, 1.055 * sim ** (1 / 2.4) - 0.055)
+        tiles.append((kind, Image.fromarray((srgb * 255).round().astype(np.uint8))))
+    out = Image.new("RGB", (im.width, (im.height + 30) * len(tiles)), "white")
+    d = ImageDraw.Draw(out)
+    for k, (name, t) in enumerate(tiles):
+        d.text((8, k * (im.height + 30) + 8), name, fill=(200, 0, 0))
+        out.paste(t, (0, k * (im.height + 30) + 30))
+    out.save(a.out)
+    print(f"{a.out}: original + deuteranopia + protanopia + tritanopia")
 
 
 def main():
@@ -258,6 +329,8 @@ def main():
     s.set_defaults(f=cmd_fontmatch)
     s = sub.add_parser("compare"); s.add_argument("source"); s.add_argument("export"); s.add_argument("out")
     s.add_argument("--crop", type=int, nargs=4); s.set_defaults(f=cmd_compare)
+    s = sub.add_parser("style"); s.add_argument("imgs", nargs="+"); s.set_defaults(f=cmd_style)
+    s = sub.add_parser("cvd"); s.add_argument("img"); s.add_argument("out"); s.set_defaults(f=cmd_cvd)
     a = p.parse_args()
     a.f(a)
 

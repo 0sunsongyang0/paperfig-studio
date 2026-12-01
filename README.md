@@ -12,8 +12,9 @@
 2. **写提示词并交给你**：提炼共性版式语法，组装完整的英文出图提示词，连同参考图交给你粘贴到 **Flow 网页版或 ChatGPT**——**不需要任何 API key 或 Flow2API**。
 3. **1:1 转成可编辑 PPT**：每行文字按原图的字高、字宽、基线重新排版（字体自动匹配），公式用**论文实际使用的数学字体**（默认 newtxtext + newtxmath）排版后放回原位，小图标彩色抠出，面板/卡片/箭头/图表/表格为原生形状。
 4. **自动核对**：用真实办公软件渲染对照——Linux 用 WPS（自动化私有实例，不影响你正在用的 WPS），Windows 用 PowerPoint / WPS，macOS 用 PowerPoint，都不可用时退回 LibreOffice。
-5. **字体随身**：所用字体嵌入 PPTX（PowerPoint、LibreOffice 直接可用），仓库自带字体文件，安装脚本免管理员装到用户字体目录（WPS 需要已安装的字体）。
-6. **（可选）放回论文**：备份 → 换图 → 按项目原流程编译 → 核对正文描述。
+5. **学术风格（去 AI 味）**：同一个重建脚本加 `--style academic`，保留布局、内容和小图标，把字体（面板标题黑体 + Arial 系、正文宋体 + Times 系，中英文分别设置）、字号层级、配色（色盲友好色板）、线宽、圆角、填充统一到论文图习惯；表格改三线表，标题移进图注。依据是对 180 张顶会 Figure 1 的统计，见 [academic-style.md](skill/topconf-figure/references/academic-style.md)。
+6. **字体随身**：所用 TrueType 字体嵌入 PPTX（PowerPoint、LibreOffice 直接可用）；仓库自带 Liberation Serif / Sans、Roboto 和思源宋体 / 黑体子集，安装脚本免管理员装到用户字体目录（WPS 需要已安装的字体）；Times New Roman、Arial、宋体、黑体已安装时优先使用。
+7. **（可选）放回论文**：备份 → 换图 → 按项目原流程编译 → 核对正文描述。
 
 支持 **Linux、macOS、Windows**（Windows 原生，无需 WSL）。维护者在 Linux 上完整测试；macOS / Windows 的代码与安装脚本已适配，尚未在真机上运行过，详见部署指南。
 
@@ -43,16 +44,16 @@ Windows（PowerShell）：`powershell -ExecutionPolicy Bypass -File .\install.ps
 | `src/server.mjs` · `src/core.mjs` · `src/cli.mjs` | MCP 服务（`figure_search` / `figure_view` / `figure_generate` / `figure_status`）与同功能 CLI |
 | `vendor/` | 上游 FigureForge 检索代码（MIT，未修改） |
 | `skill/topconf-figure/SKILL.md` | Claude skill：完整工作流 |
-| `skill/topconf-figure/references/` | 提示词交接模板、PPT 重建与 1:1 复刻规程 |
-| `skill/topconf-figure/scripts/figkit.py` | PPT 重建工具包：形状、按墨迹复刻文字（`trace_text`）、论文字体公式（`trace_math`）、图标抠图、渲染与对照 |
-| `skill/topconf-figure/scripts/measure.py` | 坐标网格、边框、取色、墨迹边界、字体匹配、论文数学字体识别、图片对照 |
+| `skill/topconf-figure/references/` | 提示词交接模板、PPT 重建与 1:1 复刻规程、学术风格（AI 味问题清单） |
+| `skill/topconf-figure/scripts/figkit.py` | PPT 重建工具包：形状、按墨迹复刻文字（`trace_text`）、论文字体公式（`trace_math`）、图标抠图（`trace_icon`）、三线表、学术风格（`set_style`）、字体链与嵌入、渲染与对照 |
+| `skill/topconf-figure/scripts/measure.py` | 坐标网格、边框、取色、墨迹边界、字体匹配、论文数学字体识别、图片对照、AI 味指标（`style`）、色盲模拟（`cvd`） |
 | `skill/topconf-figure/scripts/wps_export.py` | Linux 上通过 WPS RPC（pywpsrpc）自动导出，用于渲染核对 |
 | `skill/topconf-figure/scripts/check_env.py` · `figpy` | 环境检查；选择正确的 Python 解释器 |
-| `skill/topconf-figure/examples/demo/` | 虚构论文的完整流程：参考清单、提示词、AI 草图、1:1 重建脚本、对照图 |
+| `skill/topconf-figure/examples/demo/` | 虚构论文的完整流程：参考清单、提示词、AI 草图、1:1 / 学术风格重建脚本、对照图 |
 | `skill/topconf-figure/examples/figkit-basics/` | 不依赖源图的小例子（冒烟测试） |
 | `install.sh` · `install.ps1` | 一键部署（Linux/macOS · Windows） |
 | `bin/topconf-figure.cmd` · `skill/.../scripts/figpy.cmd` | Windows 下的 CLI 与 Python 启动器 |
-| `fonts/` | 自带字体（Roboto、Roboto Condensed、Liberation Sans）及其许可证 |
+| `fonts/` | 自带字体（Liberation Serif / Sans、Roboto、Roboto Condensed、思源宋体 / 黑体 GB2312 子集）及其许可证 |
 | `docs/` | 部署指南、使用说明、首页演示图 |
 
 ### MCP 工具
@@ -87,7 +88,7 @@ Windows（PowerShell）：`powershell -ExecutionPolicy Bypass -File .\install.ps
 - **本项目代码**：Copyright (c) 2026 0sunsongyang0 and paperfig-studio contributors，采用 [MIT 许可](LICENSE)。各源文件头部有 SPDX 标识。
 - **上游代码**：`vendor/` 中的检索代码原样取自 Top-Conf Figure Gallery，`src/core.mjs` 中的提示词组装改编自 FigureForge；二者版权归 Top-Conf Figure Gallery contributors 所有（MIT），完整声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - **图库图片**：本仓库**不包含、不分发**任何图库图片；运行时按需从上游仓库下载到本地缓存，仅作版式参考。图片版权归原论文作者与出版方所有（多为 CC BY 4.0；AAAI 论文按学术合理使用收录），**不在**本项目 MIT 许可范围内，详见上游 [IMAGES_POLICY.md](https://github.com/qwdwqfwq/topconf-paper-figure-gallery/blob/main/IMAGES_POLICY.md)。本工具只借鉴版式语法，生成的提示词明确要求不复制任何参考图的内容、文字或图标；使用者应自行确保最终图件不侵犯他人权利。如需下架某张图，请联系上游仓库维护者。
-- **自带字体**：`fonts/` 中的 Roboto、Roboto Condensed（Copyright 2011 Google Inc.，Apache-2.0）与 Liberation Sans（Copyright (c) 2010 Google Corporation、(c) 2012 Red Hat, Inc.，SIL OFL-1.1）按其各自许可证原样再分发，**不属于**本项目的 MIT 许可，详见 [fonts/README.md](fonts/README.md)。
+- **自带字体**：`fonts/` 中的 Roboto、Roboto Condensed（Copyright 2011 Google Inc.，Apache-2.0）与 Liberation Sans / Serif（Copyright (c) 2010 Google Corporation、(c) 2012 Red Hat, Inc.，SIL OFL-1.1）按其各自许可证原样再分发；Noto Serif / Sans CJK SC（© Adobe，SIL OFL-1.1）为按 OFL 制作的 GB2312 子集（修改版，保留原名与许可）。均**不属于**本项目的 MIT 许可，详见 [fonts/README.md](fonts/README.md)。
 - **演示素材**：`examples/demo` 中的论文 RouteLite、数字和表格均为虚构；`stage_b/ai_draft.png` 由维护者用本工具生成的提示词在图像生成服务中生成，仅用于演示工作流程。
 - **第三方依赖**：npm / Python 依赖与外部工具（WPS、LibreOffice、TeX Live、字体等）由用户自行安装，各自遵循其许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - **商标**：WPS、Microsoft PowerPoint、ChatGPT、Flow、Claude 等名称为其各自所有者的商标，本项目与这些公司无隶属关系。

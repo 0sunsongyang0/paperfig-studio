@@ -5,3 +5,4 @@
 skill/topconf-figure/scripts/figpy text eol=lf
 *.ttf binary
 *.png binary
+*.otf binary

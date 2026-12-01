@@ -46,13 +46,27 @@ Installed by `npm install` under their own licenses: `@modelcontextprotocol/sdk`
 
 ## Bundled fonts (`fonts/`)
 
-Redistributed unmodified under their own licences (not MIT); full texts in `fonts/`:
+Redistributed under their own licences (not MIT); full texts and details in `fonts/` and
+[fonts/README.md](fonts/README.md):
 
-- Roboto, Roboto Condensed — Copyright 2011 Google Inc. — Apache License 2.0 (`fonts/LICENSE-Apache-2.0.txt`).
-- Liberation Sans — Digitized data copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc.
-  with Reserved Font Name Liberation — SIL Open Font License 1.1 (`fonts/LICENSE-OFL-1.1.txt`).
+- Roboto, Roboto Condensed — Copyright 2011 Google Inc. — Apache License 2.0 (`fonts/LICENSE-Apache-2.0.txt`). Unmodified.
+- Liberation Sans, Liberation Serif — Digitized data copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc.
+  with Reserved Font Name Liberation — SIL Open Font License 1.1 (`fonts/LICENSE-OFL-1.1.txt`). Unmodified.
+- Noto Serif CJK SC (© 2017-2024 Adobe) and Noto Sans CJK SC (© 2014-2021 Adobe), from
+  <https://github.com/notofonts/noto-cjk> — SIL Open Font License 1.1 (`fonts/LICENSE-OFL-1.1-NotoCJK.txt`).
+  **Modified**: Simplified Chinese face only, subset to GB2312 plus Latin and punctuation, hinting removed;
+  "Noto is a trademark of Google Inc."
 
-figkit embeds these fonts (OS/2 fsType 0 = installable embedding) into the .pptx files it writes.
+figkit embeds TrueType fonts whose OS/2 fsType permits it (Roboto, Liberation: fsType 0) into the .pptx
+files it writes; PostScript-flavoured OpenType fonts such as Noto CJK are not embedded.
+
+## Colour palettes and colour-vision simulation
+
+The academic style (`figkit.set_style`) uses published colour-blind-safe palettes — Okabe & Ito,
+"Color Universal Design" (2008); Paul Tol, "Colour Schemes" (SRON/EPS/TN/09-002, 2021: bright, muted,
+light) — as colour values only.  Colour-vision deficiencies are simulated with the matrices of
+Machado, Oliveira & Fernandes, "A Physiologically-based Model for Simulation of Color Vision
+Deficiency", IEEE TVCG 15(6), 2009 (severity 1.0).
 
 ## pywpsrpc
 
@@ -67,4 +81,4 @@ pypdfium2 (Apache-2.0 / BSD-3-Clause; bundles PDFium, BSD-3-Clause), pypdf (BSD-
 pywin32 (PSF-2.0, Windows only),
 WPS Office / Microsoft PowerPoint (proprietary, optional render check), LibreOffice (MPL-2.0), poppler-utils (GPL-2.0, used as external programs),
 TeX Live packages `newtx` (LPPL / OFL fonts), `standalone`, `xcolor` (LPPL),
-Liberation fonts (OFL-1.1), Roboto / Roboto Condensed (Apache-2.0 / OFL-1.1) — all installed separately by the user, not bundled.
+system fonts such as Times New Roman, Arial, SimSun, SimHei, Songti SC (proprietary; used only when installed, never bundled) — all installed separately by the user, not bundled (the fonts in `fonts/` are listed above).

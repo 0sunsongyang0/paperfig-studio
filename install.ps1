@@ -53,10 +53,16 @@ if (-not (Test-Path $VPy)) {
 # pywin32 lets figkit render-check slides in PowerPoint or WPS through COM
 Run $VPy @('-m', 'pip', 'install', '-q', 'python-pptx', 'pillow', 'numpy', 'lxml', 'fonttools', 'pypdfium2', 'pypdf', 'pywin32')
 
-Say '5/7 fonts (Roboto, Roboto Condensed, Liberation Sans) for the current user'
+Say '5/7 fonts (Liberation Serif / Sans, Roboto; Noto CJK SC subsets only if no Songti/Heiti font) for the current user'
 $FontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
 $RegKey  = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-foreach ($f in Get-ChildItem (Join-Path $Repo 'fonts') -Filter '*.ttf') {
+$FigKit  = Join-Path $Skill 'scripts\figkit.py'
+# figkit decides: every Latin font, and a CJK subset only when no font of its class (SimSun / SimHei ...) is installed
+$List = @()
+if (Test-Path $VPy) { $List = @(& $VPy $FigKit fonts --install-list 2>$null | Where-Object { $_ }) }
+if ($List.Count -eq 0) { $List = @(Get-ChildItem (Join-Path $Repo 'fonts') -Filter '*.ttf' | ForEach-Object { $_.FullName }) }
+foreach ($path in $List) {
+    $f = Get-Item -LiteralPath $path
     $sys = Join-Path $env:WINDIR ('Fonts\' + $f.Name)
     $dst = Join-Path $FontDir $f.Name
     if ((Test-Path $sys) -or (Test-Path $dst)) { Write-Host "  $($f.Name): already installed"; continue }
@@ -64,9 +70,11 @@ foreach ($f in Get-ChildItem (Join-Path $Repo 'fonts') -Filter '*.ttf') {
     New-Item -ItemType Directory -Force -Path $FontDir | Out-Null
     Copy-Item -LiteralPath $f.FullName -Destination $dst
     if (-not (Test-Path $RegKey)) { New-Item -Path $RegKey -Force | Out-Null }
-    New-ItemProperty -Path $RegKey -Name "$($f.BaseName) (TrueType)" -Value $dst -PropertyType String -Force | Out-Null
+    $kind = if ($f.Extension -eq '.otf') { 'OpenType' } else { 'TrueType' }
+    New-ItemProperty -Path $RegKey -Name "$($f.BaseName) ($kind)" -Value $dst -PropertyType String -Force | Out-Null
     Write-Host "  installed $($f.Name)"
 }
+if (Test-Path $VPy) { & $VPy $FigKit fonts | ForEach-Object { Write-Host "  $_" } }
 Write-Host '  (restart PowerPoint / WPS / LibreOffice if they were open, so they see new fonts)'
 
 Say '6/7 skill, CLI and MCP registration'
