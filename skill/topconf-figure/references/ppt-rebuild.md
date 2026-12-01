@@ -58,6 +58,7 @@ $M fontmatch fig.png 200 140 570 200 "Difficulty Scoring" --bold   # 哪种字�
 - 颜色映射到色盲友好色板（默认 Okabe–Ito），面板近白、节点浅色、边框同色系；渐变改纯色，叠纸卡片改平整卡片，表格改三线表，线宽和箭头统一，圆角变小；
 - 图内大标题移到 `<输出>.caption.txt`，并裁掉留下的空带；面板标题取面板色系的深色调；
 - 检查 `save()` 报告里的 `font:` / `colour:` / `colour-blind check` / `shrunk:`，再用 `measure.py style` 与顶会图对比、`measure.py cvd` 看色盲效果，并和 1:1 版并排放大核对。
+- 没有构建脚本的现成 PPT：`scripts/restyle.py`（见 `ppt-paper-style` skill）。
 
 ## B4 公式规则
 - 判定：含希腊字母、上下标、函数记号（如 `F_c(d)`, `P(·)`, `\tau=0.5`）的一律 `math_pic`；纯计数标注（n=108、M=139）可保持普通文字，除非用户要求统一。

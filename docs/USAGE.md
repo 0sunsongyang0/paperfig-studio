@@ -80,6 +80,24 @@ paperfig-studio 的入口是 Claude skill `topconf-figure`。在 Claude Code（�
 
 示例见 `skill/topconf-figure/examples/demo/stage_b/before_after.png`（上为 1:1 版，下为学术风格版）。问题清单和每一项的依据见 [references/academic-style.md](../skill/topconf-figure/references/academic-style.md)。
 
+## 场景二（再续）：任意现有 PPT → 科研风格
+
+不是本工具复刻出来的 PPT 也能改：PowerPoint/WPS 里自己画的框架图、AI 生成的幻灯片、FigureForge 等工具导出的图、组会汇报稿。
+
+```
+/ppt-paper-style 把 figures/framework.pptx 改成论文风格，标题放到图注里
+```
+
+skill 会运行 `restyle.py`，输出新的 `<原名>_academic.pptx`（不覆盖原文件）和前后对比图：
+
+- 主题色（含亮度修饰）、渐变、主题自带的阴影/发光/3D 都解析成纯色，阴影和 3D 去掉；
+- 字号按字符数收敛为最多 4 级（标题单独保留），每段文字按角色换成论文字体（中英文分别设置），去掉字距微调；换字体后放不下的文本框自动缩字并报告；
+- 方框、面板、连接线、表格和文字的颜色映射到色盲友好色板；**图片和小图标原样保留**，自定义矢量插画（等轴测图、手绘图标）默认也不改色（`--colors palette` 才统一）；
+- 表格改三线表；线宽、箭头统一，圆角变小；
+- 多页演示稿保留各页标题；单页图可以把顶部大标题移到图注（`--caption`）。
+
+图表（chart）、SmartArt 和图片里的文字不处理。由本工具 1:1 复刻出来的 PPT 请直接用 `build.py --style academic` 重建，效果更好。
+
 ## 场景三：放回论文
 
 ```

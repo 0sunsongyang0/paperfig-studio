@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 0sunsongyang0 and paperfig-studio contributors
-# One-shot setup on Linux and macOS: MCP server + CLI + Claude skill + editable-PPTX tools + fonts.
+# One-shot setup on Linux and macOS: MCP server + CLI + Claude skills + editable-PPTX tools + fonts.
 # (Windows: use install.ps1.)  Flow2API is NOT required — without it the skill hands you a prompt
 # for Flow / ChatGPT.  Nothing here needs sudo; system packages are only checked and suggested.
 #
@@ -73,9 +73,11 @@ if [ "$added" -eq 0 ] && [ "$CHECK" = 0 ]; then echo "  all needed fonts already
 [ -x "$VENV/bin/python" ] && "$VENV/bin/python" "$SKILL_SRC/scripts/figkit.py" fonts 2>/dev/null | sed 's/^/  /' || true
 echo "  (restart WPS / PowerPoint / LibreOffice if they were open, so they see new fonts)"
 
-say "6/7 skill, CLI and MCP registration"
-if [ -e "$HOME/.claude/skills/topconf-figure" ]; then echo "  skill: $HOME/.claude/skills/topconf-figure"
-else run mkdir -p "$HOME/.claude/skills"; run ln -s "$SKILL_SRC" "$HOME/.claude/skills/topconf-figure"; fi
+say "6/7 skills (topconf-figure, ppt-paper-style), CLI and MCP registration"
+for sk in topconf-figure ppt-paper-style; do
+  if [ -e "$HOME/.claude/skills/$sk" ]; then echo "  skill: $HOME/.claude/skills/$sk"
+  else run mkdir -p "$HOME/.claude/skills"; run ln -s "$REPO/skill/$sk" "$HOME/.claude/skills/$sk"; fi
+done
 if [ -e "$HOME/.local/bin/topconf-figure" ]; then echo "  CLI: $HOME/.local/bin/topconf-figure"
 else run mkdir -p "$HOME/.local/bin"; run ln -s "$REPO/src/cli.mjs" "$HOME/.local/bin/topconf-figure"; fi
 if command -v claude >/dev/null; then
@@ -91,4 +93,4 @@ if [ -x "$VENV/bin/python" ]; then "$VENV/bin/python" "$SKILL_SRC/scripts/check_
 else echo "  (run without --check first to create $VENV)"; fi
 
 echo
-echo "Done. In Claude Code: /topconf-figure  (Flow2API optional; see docs/DEPLOYMENT.md)."
+echo "Done. In Claude Code: /topconf-figure, /ppt-paper-style  (Flow2API optional; see docs/DEPLOYMENT.md)."

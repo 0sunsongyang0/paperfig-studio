@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Check   # 只检查
 3. 下载检索数据与 CLIP 模型（约 85 MB，存到 `~/.local/share/topconf-figure`，Windows 为 `%USERPROFILE%\.local\share\topconf-figure`）；
 4. 在该目录下建 Python 虚拟环境 `venv`，安装 PPT 工具需要的包；
 5. 把仓库 `fonts/` 里的字体装到**当前用户**的字体目录（Linux `~/.local/share/fonts/paperfig-studio` 并刷新字体缓存；macOS `~/Library/Fonts`；Windows `%LOCALAPPDATA%\Microsoft\Windows\Fonts` 并写入当前用户注册表）。系统里已有同名字体文件的会跳过；思源宋体/黑体子集只在系统里没有任何宋体/黑体类字体（宋体、黑体、宋体-简、黑体-简、完整的思源/Noto CJK 等）时才装，装哪些由 `figkit.py fonts --install-list` 决定；
-6. 注册 skill（Linux/macOS 软链接，Windows 目录联接）、CLI，以及用 `claude mcp add -s user` 注册 MCP 服务（没有 `claude` 命令时打印配置片段）；
+6. 注册两个 skill（`topconf-figure`、`ppt-paper-style`；Linux/macOS 软链接，Windows 目录联接）、CLI，以及用 `claude mcp add -s user` 注册 MCP 服务（没有 `claude` 命令时打印配置片段）；
 7. 运行环境检查，列出缺少的组件和对应安装命令。**需要系统管理员权限的软件（TeX、办公软件等）只提示不安装。**
 
 装完字体后，请重启正在运行的 WPS / PowerPoint / LibreOffice，它们才能看到新字体。
@@ -65,7 +65,7 @@ python3 -m venv ~/.local/share/topconf-figure/venv       # Windows: py -3 -m ven
 #   Linux + WPS 再加 pywpsrpc；Windows 再加 pywin32
 ```
 - 字体：把 `fonts/*.ttf` 装到系统（双击安装或复制到用户字体目录）。
-- Skill：把 `skill/topconf-figure` 链接或复制到 `~/.claude/skills/topconf-figure`（Windows：`%USERPROFILE%\.claude\skills\topconf-figure`）。
+- Skill：把 `skill/topconf-figure` 和 `skill/ppt-paper-style` 链接或复制到 `~/.claude/skills/` 下同名目录（Windows：`%USERPROFILE%\.claude\skills\`）。`ppt-paper-style` 调用的是 `topconf-figure/scripts/` 里的工具，两者要放在同一个 skills 目录下。
 - CLI：Linux/macOS 链接 `src/cli.mjs` 到 PATH 里的 `topconf-figure`；Windows 把仓库的 `bin` 目录加入 PATH（内含 `topconf-figure.cmd`）。
 
 ## 4. 注册 MCP 服务
@@ -137,10 +137,10 @@ skill\topconf-figure\scripts\figpy.cmd skill\topconf-figure\examples\demo\stage_
 ```bash
 git pull && npm install                                  # 更新（之后重连 MCP）
 claude mcp remove topconf-figure -s user                 # 卸载：注销 MCP
-rm ~/.claude/skills/topconf-figure ~/.local/bin/topconf-figure
+rm ~/.claude/skills/topconf-figure ~/.claude/skills/ppt-paper-style ~/.local/bin/topconf-figure
 rm -rf ~/.local/share/topconf-figure ~/.cache/figkit     # 检索数据、虚拟环境、公式与字体校准缓存
 ```
-Windows 上对应删除 `%USERPROFILE%\.claude\skills\topconf-figure`（目录联接）、`%USERPROFILE%\.local\share\topconf-figure`、`%USERPROFILE%\.cache\figkit`。安装脚本装的字体可在系统「字体」设置里卸载（文件名与仓库 `fonts/` 相同）。
+Windows 上对应删除 `%USERPROFILE%\.claude\skills\topconf-figure` 与 `ppt-paper-style`（目录联接）、`%USERPROFILE%\.local\share\topconf-figure`、`%USERPROFILE%\.cache\figkit`。安装脚本装的字体可在系统「字体」设置里卸载（文件名与仓库 `fonts/` 相同）。
 
 ## 10. 常见问题
 

@@ -316,37 +316,49 @@ def _fill_color(hx, fam_hex, panel, offset=0.0, nudge=0.0):
 
 
 def _line_color(hx, fam_hex, nudge=0.0):
+    """Palette version of a line: the family hue at (about) the line's own lightness - light frames stay
+    light, borders stay dark - with chroma that falls off towards white."""
     L, _, _ = _lch(hx)
     _, Cb, hb = _lch(fam_hex)
     hb = (hb + nudge) % 360
-    return _lch_hex(72, min(Cb * 0.45, 32), hb) if L >= 62 else _lch_hex(min(max(L, 32), 50), min(Cb * 0.7, 48), hb)
+    Ln = min(max(L, 32), 92)
+    return _lch_hex(Ln, min(Cb * (0.7 if Ln < 62 else 0.45), 48 if Ln < 62 else 32 * (100 - Ln) / 28), hb)
 
 
 PANEL_TITLES: list = []        # text boxes with role "panel" (coloured with their panel's hue at save)
 
 
-def _academic_colors(prs):
-    """Remap every fill / line / coloured-text colour of slide 1 onto the palette (see set_style)."""
+def _academic_colors(prs, slides=None, skip=None):
+    """Remap every fill / line / coloured-text colour (srgbClr) of the slides (default: slide 1) onto
+    the palette (see set_style): shapes, connectors and table cells; one mapping for the whole deck.
+    skip(sp) -> True leaves a shape's own fill and line as they are (e.g. custom-drawn illustrations)."""
     from collections import Counter
-    root = prs.slides[0]._element
     W, H = prs.slide_width, prs.slide_height
     uses, panels = [], []
-    for sp in root.iter(qn("p:sp")):
-        spPr = sp.find(qn("p:spPr"))
-        if spPr is not None:
-            xfrm = spPr.find(qn("a:xfrm"))
-            ext = xfrm.find(qn("a:ext")) if xfrm is not None else None
-            panel = ext is not None and int(ext.get("cx")) * int(ext.get("cy")) >= PANEL_AREA * W * H
-            for el in spPr.findall(f"{qn('a:solidFill')}/{qn('a:srgbClr')}"):
-                uses.append((el, "fill", panel))
-                if panel:
-                    off = xfrm.find(qn("a:off"))
-                    x, y, cx, cy = (int(v) for v in (off.get("x"), off.get("y"), ext.get("cx"), ext.get("cy")))
-                    panels.append(((x, y, x + cx, y + cy), "#" + el.get("val").upper()))
-            for el in spPr.findall(f"{qn('a:ln')}/{qn('a:solidFill')}/{qn('a:srgbClr')}"):
-                uses.append((el, "line", panel))
-        for rpr in sp.iter(qn("a:rPr")):
-            el = rpr.find(f"{qn('a:solidFill')}/{qn('a:srgbClr')}")
+    solid, rgb_ = qn("a:solidFill"), qn("a:srgbClr")
+    for root in [s_._element for s_ in (slides if slides is not None else [prs.slides[0]])]:
+        for sp in root.iter(qn("p:sp"), qn("p:cxnSp")):
+            spPr = sp.find(qn("p:spPr"))
+            if spPr is not None and not (skip and skip(sp)):
+                xfrm = spPr.find(qn("a:xfrm"))
+                ext = xfrm.find(qn("a:ext")) if xfrm is not None else None
+                panel = ext is not None and int(ext.get("cx")) * int(ext.get("cy")) >= PANEL_AREA * W * H
+                for el in spPr.findall(f"{solid}/{rgb_}"):
+                    uses.append((el, "fill", panel))
+                    if panel:
+                        off = xfrm.find(qn("a:off"))
+                        x, y, cx, cy = (int(v) for v in (off.get("x"), off.get("y"), ext.get("cx"), ext.get("cy")))
+                        panels.append(((x, y, x + cx, y + cy), "#" + el.get("val").upper()))
+                for el in spPr.findall(f"{qn('a:ln')}/{solid}/{rgb_}"):
+                    uses.append((el, "line", panel))
+        for tcPr in root.iter(qn("a:tcPr")):                       # table cells
+            for el in tcPr.findall(f"{solid}/{rgb_}"):
+                uses.append((el, "fill", False))
+            for side in ("a:lnL", "a:lnR", "a:lnT", "a:lnB"):
+                for el in tcPr.findall(f"{qn(side)}/{solid}/{rgb_}"):
+                    uses.append((el, "line", False))
+        for rpr in root.iter(qn("a:rPr")):
+            el = rpr.find(f"{solid}/{rgb_}")
             if el is not None:
                 uses.append((el, "text", False))
 
@@ -431,8 +443,10 @@ def _academic_colors(prs):
             inside = [(r_, f) for r_, f in panel_fam if r_[0] <= cx <= r_[2] and r_[1] <= cy <= r_[3]]
             if inside:
                 r_, f = min(inside, key=lambda t: (t[0][2] - t[0][0]) * (t[0][3] - t[0][1]))
-                for el in tb._element.iter(qn("a:srgbClr")):
-                    el.set("val", _tone(fams[f], "title").lstrip("#"))
+                for rpr in tb._element.iter(qn("a:rPr")):          # text colour only, dark text only
+                    el = rpr.find(f"{qn('a:solidFill')}/{qn('a:srgbClr')}")
+                    if el is not None and _lch("#" + el.get("val"))[0] < 60:
+                        el.set("val", _tone(fams[f], "title").lstrip("#"))
     final = {f: _fill_color(h, fams[f], False, offsets[f], nudge.get(h, 0)) for f, h in reps.items()}
     _cvd_report(final, offsets)
 

@@ -14,7 +14,8 @@ description: 为论文主图/框架图/流程图检索 3,449 张顶会 Figure 1 
 - 论文（.tex / .md / PDF）或口述的方法与结果 → 从**阶段 A** 开始；
 - 已经生成好的图（Flow/ChatGPT/其他工具）→ 直接从**阶段 B** 开始；
 - 已有 PPT 需要改公式字体或版式 → 阶段 B 的对应步骤；
-- 已有 1:1 重建，但用户觉得"AI 味重"、要论文风格 → 同一构建脚本切到**学术风格**（阶段 B 第 4b 步）。
+- 已有 1:1 重建，但用户觉得"AI 味重"、要论文风格 → 同一构建脚本切到**学术风格**（阶段 B 第 4b 步）；
+- 不是本 skill 复刻出来的现成 PPT 要改成论文风格 → 用 `ppt-paper-style` skill（`scripts/restyle.py`）。
 
 例：「`/topconf-figure` 给我论文画一张 Figure 1」「`/topconf-figure` 把这张图转成可编辑 PPT，公式用论文字体」「`/topconf-figure` 这张 PPT AI 味太重，改成论文风格」。
 

@@ -77,14 +77,17 @@ foreach ($path in $List) {
 if (Test-Path $VPy) { & $VPy $FigKit fonts | ForEach-Object { Write-Host "  $_" } }
 Write-Host '  (restart PowerPoint / WPS / LibreOffice if they were open, so they see new fonts)'
 
-Say '6/7 skill, CLI and MCP registration'
-$SkillDst = Join-Path $HOME '.claude\skills\topconf-figure'
-if (Test-Path $SkillDst) { Write-Host "  skill: $SkillDst" }
-elseif ($Check) { Write-Host "  (would link) $SkillDst -> $Skill" }
-else {
-    New-Item -ItemType Directory -Force -Path (Split-Path $SkillDst) | Out-Null
-    New-Item -ItemType Junction -Path $SkillDst -Target $Skill | Out-Null      # junctions need no admin rights
-    Write-Host "  skill linked: $SkillDst"
+Say '6/7 skills (topconf-figure, ppt-paper-style), CLI and MCP registration'
+foreach ($sk in @('topconf-figure', 'ppt-paper-style')) {
+    $SkillSrc = Join-Path $Repo ('skill\' + $sk)
+    $SkillDst = Join-Path $HOME ('.claude\skills\' + $sk)
+    if (Test-Path $SkillDst) { Write-Host "  skill: $SkillDst" }
+    elseif ($Check) { Write-Host "  (would link) $SkillDst -> $SkillSrc" }
+    else {
+        New-Item -ItemType Directory -Force -Path (Split-Path $SkillDst) | Out-Null
+        New-Item -ItemType Junction -Path $SkillDst -Target $SkillSrc | Out-Null      # junctions need no admin rights
+        Write-Host "  skill linked: $SkillDst"
+    }
 }
 Write-Host "  CLI: $(Join-Path $Repo 'bin\topconf-figure.cmd')  (add $(Join-Path $Repo 'bin') to PATH to call it anywhere)"
 $Server = Join-Path $Repo 'src\server.mjs'
@@ -101,4 +104,4 @@ Say '7/7 checks'
 if (Test-Path $VPy) { & $VPy (Join-Path $Skill 'scripts\check_env.py') }
 else { Write-Host '  (run again without -Check to create the Python environment)' }
 
-Write-Host "`nDone. In Claude Code: /topconf-figure  (Flow2API optional; see docs\DEPLOYMENT.md)."
+Write-Host "`nDone. In Claude Code: /topconf-figure, /ppt-paper-style  (Flow2API optional; see docs\DEPLOYMENT.md)."

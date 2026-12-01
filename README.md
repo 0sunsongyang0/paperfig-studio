@@ -1,6 +1,6 @@
 # paperfig-studio
 
-**论文主图工作台**：从顶会参考图出发写好提示词，交给你在 Flow / ChatGPT 出图，再把结果 **1:1 复刻成可编辑的单页 PPT**，公式按论文字体排版，并自动用 WPS / PowerPoint 渲染核对。以 **MCP 服务 + CLI + Claude skill** 的形式提供，在 Claude Code 里一句 `/topconf-figure` 即可使用。
+**论文主图工作台**：从顶会参考图出发写好提示词，交给你在 Flow / ChatGPT 出图，再把结果 **1:1 复刻成可编辑的单页 PPT**，公式按论文字体排版，并自动用 WPS / PowerPoint 渲染核对。以 **MCP 服务 + CLI + Claude skill** 的形式提供，在 Claude Code 里一句 `/topconf-figure` 即可使用；已有的 PPT 想改成论文风格，用 `/ppt-paper-style`。
 
 ![完整流程示例：上为 AI 草图，下为 1:1 重建的可编辑 PPT（由 WPS 渲染）](docs/demo.png)
 
@@ -13,8 +13,9 @@
 3. **1:1 转成可编辑 PPT**：每行文字按原图的字高、字宽、基线重新排版（字体自动匹配），公式用**论文实际使用的数学字体**（默认 newtxtext + newtxmath）排版后放回原位，小图标彩色抠出，面板/卡片/箭头/图表/表格为原生形状。
 4. **自动核对**：用真实办公软件渲染对照——Linux 用 WPS（自动化私有实例，不影响你正在用的 WPS），Windows 用 PowerPoint / WPS，macOS 用 PowerPoint，都不可用时退回 LibreOffice。
 5. **学术风格（去 AI 味）**：同一个重建脚本加 `--style academic`，保留布局、内容和小图标，把字体（面板标题黑体 + Arial 系、正文宋体 + Times 系，中英文分别设置）、字号层级、配色（色盲友好色板）、线宽、圆角、填充统一到论文图习惯；表格改三线表，标题移进图注。依据是对 180 张顶会 Figure 1 的统计，见 [academic-style.md](skill/topconf-figure/references/academic-style.md)。
-6. **字体随身**：所用 TrueType 字体嵌入 PPTX（PowerPoint、LibreOffice 直接可用）；仓库自带 Liberation Serif / Sans、Roboto 和思源宋体 / 黑体子集，安装脚本免管理员装到用户字体目录（WPS 需要已安装的字体）；Times New Roman、Arial、宋体、黑体已安装时优先使用。
-7. **（可选）放回论文**：备份 → 换图 → 按项目原流程编译 → 核对正文描述。
+6. **现有 PPT 改成科研风格**（skill `ppt-paper-style`）：任何 PPTX（PowerPoint/WPS 里画的框架图、AI 生成的幻灯片、其他工具导出的图）一条命令改成论文风格——解析主题色、去掉渐变/阴影/3D、字号收敛为 4 级、中英文论文字体、色盲友好配色、三线表；图片和图标原样保留，自定义矢量插画默认不改色。
+7. **字体随身**：所用 TrueType 字体嵌入 PPTX（PowerPoint、LibreOffice 直接可用）；仓库自带 Liberation Serif / Sans、Roboto 和思源宋体 / 黑体子集，安装脚本免管理员装到用户字体目录（WPS 需要已安装的字体）；Times New Roman、Arial、宋体、黑体已安装时优先使用。
+8. **（可选）放回论文**：备份 → 换图 → 按项目原流程编译 → 核对正文描述。
 
 支持 **Linux、macOS、Windows**（Windows 原生，无需 WSL）。维护者在 Linux 上完整测试；macOS / Windows 的代码与安装脚本已适配，尚未在真机上运行过，详见部署指南。
 
@@ -44,8 +45,10 @@ Windows（PowerShell）：`powershell -ExecutionPolicy Bypass -File .\install.ps
 | `src/server.mjs` · `src/core.mjs` · `src/cli.mjs` | MCP 服务（`figure_search` / `figure_view` / `figure_generate` / `figure_status`）与同功能 CLI |
 | `vendor/` | 上游 FigureForge 检索代码（MIT，未修改） |
 | `skill/topconf-figure/SKILL.md` | Claude skill：完整工作流 |
+| `skill/ppt-paper-style/SKILL.md` | Claude skill：把现有 PPT 改成科研论文风格（调用 `restyle.py`） |
 | `skill/topconf-figure/references/` | 提示词交接模板、PPT 重建与 1:1 复刻规程、学术风格（AI 味问题清单） |
 | `skill/topconf-figure/scripts/figkit.py` | PPT 重建工具包：形状、按墨迹复刻文字（`trace_text`）、论文字体公式（`trace_math`）、图标抠图（`trace_icon`）、三线表、学术风格（`set_style`）、字体链与嵌入、渲染与对照 |
+| `skill/topconf-figure/scripts/restyle.py` | 任意 PPTX → 论文风格的后处理（主题色解析、去效果、字号分级、字体、配色、三线表） |
 | `skill/topconf-figure/scripts/measure.py` | 坐标网格、边框、取色、墨迹边界、字体匹配、论文数学字体识别、图片对照、AI 味指标（`style`）、色盲模拟（`cvd`） |
 | `skill/topconf-figure/scripts/wps_export.py` | Linux 上通过 WPS RPC（pywpsrpc）自动导出，用于渲染核对 |
 | `skill/topconf-figure/scripts/check_env.py` · `figpy` | 环境检查；选择正确的 Python 解释器 |

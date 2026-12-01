@@ -9,6 +9,7 @@ FIGKIT_STYLE=academic python3 build.py            # 任何构建脚本，不改�
 ```python
 set_style("academic", scheme="mixed", palette="okabe-ito", print_width_in=6.75)   # 写在 new_slide 之前
 ```
+不是 figkit 构建出来的现成 PPT，用同一套规则做后处理：`scripts/restyle.py in.pptx --render`（`ppt-paper-style` skill）。它会解析主题色，去掉主题带来的渐变和阴影，按字符数把字号收敛为最多 4 级；图片原样保留，自定义矢量绘图默认也不改色。
 
 ## 依据：顶会 Figure 1 的统计
 从图库里抽了 180 张 2023 年以后的框架图 / 流程图 / 架构图（AAAI、ACL、CVPR、ICLR、ICML、NeurIPS 各 30 张），并测了 demo 草图：
